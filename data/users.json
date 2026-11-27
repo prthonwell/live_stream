@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "users": [
+    {
+      "id": "usr_admin_seed00000000000001",
+      "username": "admin",
+      "passwordHash": "$2b$12$z5L5A2CIThA8u6Ok/iI8EOIAIQn/AdPYh4rrnnfW0cWOXJPczc/Ha",
+      "role": "admin",
+      "allowedIps": [],
+      "displayName": "管理员",
+      "enabled": true,
+      "createdAt": "2026-11-27T12:00:00+08:00",
+      "updatedAt": "2026-11-27T12:00:00+08:00"
+    },
+    {
+      "id": "usr_alice_seed00000000000001",
+      "username": "alice",
+      "passwordHash": "$2b$12$VaPx0SJqFUOXrQ5rnroVm.3qdy5dRynm73N2N84mT0uT9GNYPTFbK",
+      "role": "user",
+      "allowedIps": [],
+      "displayName": "Alice",
+      "enabled": true,
+      "createdAt": "2026-11-27T13:00:00+08:00",
+      "updatedAt": "2026-11-27T13:00:00+08:00"
+    }
+  ]
+}
