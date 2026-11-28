@@ -6,3 +6,4 @@ node_modules/
 frontend/dist/
 *.tmp
 .DS_Store
+.idea/
