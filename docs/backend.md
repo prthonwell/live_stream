@@ -158,7 +158,8 @@ backend/
 |----|------|
 | 算法 | HMAC-SHA256 |
 | 密钥 | `PLAY_URL_SECRET`（与 JWT 分离） |
-| 待签字符串 | `GET\n{playPathPrefix}\n{exp}` |
+| 待签字符串 | `GET\n{playPathPrefix}\n{exp}`（目录前缀，不含 `/index.m3u8`） |
+| 播放入口 | `{playPathPrefix}/index.m3u8`（MediaMTX 风格） |
 | `exp` | Unix 秒（UTC） |
 | `sig` | 小写 hex |
 | 默认 TTL | **600 秒（10 分钟）**；靠 §3.4 的 refresh **滚动换发**，不是把同一 URL 延寿 |
@@ -170,16 +171,17 @@ import hmac, hashlib, time
 from urllib.parse import urlencode
 
 def sign_play_url(path_prefix: str, secret: str, ttl: int, base: str) -> tuple[str, int]:
+    prefix = path_prefix.rstrip("/")
     exp = int(time.time()) + ttl
-    msg = f"GET\n{path_prefix}\n{exp}".encode()
+    msg = f"GET\n{prefix}\n{exp}".encode()
     sig = hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()
-    # 播放入口文件名与前缀约定：{prefix}.m3u8
-    path = f"{path_prefix}.m3u8"
+    # MediaMTX 风格入口：{prefix}/index.m3u8
+    path = f"{prefix}/index.m3u8"
     qs = urlencode({"exp": exp, "sig": sig})
     return f"{base.rstrip('/')}{path}?{qs}", exp
 ```
 
-Nginx / 校验端：请求 path 必须以该流的 `playPathPrefix` 为前缀（覆盖 m3u8 与 ts/m4s），且 `exp` 未过期、`sig` 用恒定时间比较（`hmac.compare_digest`）通过。
+Nginx / 校验端：请求 path 必须落在该流的 `playPathPrefix` 目录下（`…/index.m3u8` 与同目录 ts/m4s/mp4），且 `exp` 未过期、`sig` 用恒定时间比较（`hmac.compare_digest`）通过。待签字符串仍为目录前缀（不含 `/index.m3u8`）。
 
 ### 3.6 推流密钥
 
@@ -408,7 +410,7 @@ Content-Type: application/json
 | name | string | 否 | |
 | ingestUrl | string \| null | 否 | 推流服务器 URL |
 | streamKey | string \| null | 否 | 串流密钥/流名 |
-| playPathPrefix | string \| null | 否 | 如 `/live/movie_room_1` |
+| playPathPrefix | string \| null | 否 | 如 `/live/movie`；实际播放入口为 `{prefix}/index.m3u8` |
 | playPassword | string | 否 | 不传则保留原密码；传入则必须非空并更新哈希；**禁止**传 `""` 清空（→ 40001）。默认创建密码为 `123456` |
 | enabled | bool | 否 | |
 

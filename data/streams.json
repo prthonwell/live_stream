@@ -6,13 +6,13 @@
       "name": "本地测试流",
       "creatorUserId": "usr_admin_seed00000000000001",
       "creatorName": "管理员",
-      "playPasswordHash": "$2b$12$feg5x5Q4Q8FHrRwWLQT71O4SMuPVREFaiIu2BQep9KyshYfJ02rn6",
-      "ingestUrl": null,
-      "streamKey": null,
-      "playPathPrefix": null,
+      "playPasswordHash": "$2b$12$AygJA4TpaNxDkoxAAYkxueEzRrHnHOwNDcftQgu4In7dzLbaiTTh6",
+      "ingestUrl": "rtmp://127.0.0.1:1935/live",
+      "streamKey": "movie",
+      "playPathPrefix": "/live/movie",
       "enabled": true,
       "createdAt": "2026-11-28T09:02:13+08:00",
-      "updatedAt": "2026-11-28T09:02:13+08:00"
+      "updatedAt": "2026-11-28T14:09:38+08:00"
     }
   ]
 }

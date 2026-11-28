@@ -2,7 +2,14 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppTopBar from '../components/AppTopBar.vue'
-import { createStream, deleteStream, getStream, listStreams, updateStream } from '../api/streams'
+import {
+  createStream,
+  deleteStream,
+  getStream,
+  listMediaPaths,
+  listStreams,
+  updateStream,
+} from '../api/streams'
 import { useUserStore } from '../stores/user'
 
 const user = useUserStore()
@@ -15,6 +22,11 @@ let timer = null
 
 const showConfig = ref(false)
 const saving = ref(false)
+const mediaPaths = ref([])
+const mediaLoading = ref(false)
+const mediaError = ref('')
+const selectedPath = ref('')
+
 const form = ref({
   id: '',
   name: '',
@@ -59,6 +71,31 @@ async function onCreate() {
   }
 }
 
+async function loadMediaPaths() {
+  mediaLoading.value = true
+  mediaError.value = ''
+  try {
+    const res = await listMediaPaths()
+    mediaPaths.value = res.data || []
+  } catch (e) {
+    mediaPaths.value = []
+    mediaError.value = e.message || '无法获取 MediaMTX 流列表'
+  } finally {
+    mediaLoading.value = false
+  }
+}
+
+function applySelectedPath() {
+  const item = mediaPaths.value.find((p) => p.name === selectedPath.value)
+  if (!item) return
+  form.value.playPathPrefix = item.playPathPrefix || ''
+  form.value.streamKey = item.streamKey || ''
+  form.value.ingestUrl = item.ingestUrl || form.value.ingestUrl
+  if (!form.value.name || form.value.name === '未命名直播') {
+    form.value.name = item.streamKey || item.name || form.value.name
+  }
+}
+
 async function openConfig(id) {
   try {
     const res = await getStream(id)
@@ -72,7 +109,15 @@ async function openConfig(id) {
       playPassword: '',
       enabled: !!s.enabled,
     }
+    selectedPath.value = (s.playPathPrefix || '').replace(/^\//, '')
     showConfig.value = true
+    await loadMediaPaths()
+    if (selectedPath.value && mediaPaths.value.some((p) => p.name === selectedPath.value)) {
+      // keep current selection
+    } else if (mediaPaths.value.length === 1 && !form.value.playPathPrefix) {
+      selectedPath.value = mediaPaths.value[0].name
+      applySelectedPath()
+    }
   } catch (e) {
     error.value = e.message
   }
@@ -112,6 +157,13 @@ async function onDelete() {
     error.value = e.message
   }
 }
+
+function pathLabel(p) {
+  const size = p.width && p.height ? `${p.width}×${p.height}` : ''
+  const state = p.ready ? '推流中' : p.online ? '在线' : '空闲'
+  const tracks = (p.tracks || []).join('+')
+  return [p.name, state, size, tracks].filter(Boolean).join(' · ')
+}
 </script>
 
 <template>
@@ -142,23 +194,44 @@ async function onDelete() {
     <div v-if="showConfig" class="dialog-mask" @click.self="showConfig = false">
       <div class="dialog">
         <h3>配置视频流</h3>
-        <p class="muted" style="font-size: 13px">默认播放密码为 123456，建议修改。留空密码字段表示不改。</p>
+        <p class="muted" style="font-size: 13px">从 MediaMTX 已接入的流中选择；默认播放密码 123456，留空表示不改密码。</p>
+
         <div class="form-row">
           <label>名称</label>
           <input v-model="form.name" class="input" />
         </div>
+
+        <div class="form-row">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px">
+            <label style="margin: 0">选择已接入流</label>
+            <button class="btn btn-ghost" type="button" style="min-height: 36px; padding: 6px 12px" :disabled="mediaLoading" @click="loadMediaPaths">
+              {{ mediaLoading ? '刷新中…' : '刷新列表' }}
+            </button>
+          </div>
+          <select v-model="selectedPath" class="input" @change="applySelectedPath">
+            <option value="">请选择 MediaMTX 路径</option>
+            <option v-for="p in mediaPaths" :key="p.name" :value="p.name">{{ pathLabel(p) }}</option>
+          </select>
+          <p v-if="mediaError" class="error" style="margin-top: 6px">{{ mediaError }}</p>
+          <p v-else-if="!mediaLoading && !mediaPaths.length" class="muted" style="font-size: 12px; margin: 6px 0 0">
+            暂无路径。请先用 OBS 推流到 MediaMTX，再点刷新。
+          </p>
+        </div>
+
+        <div class="form-row">
+          <label>播放路径 playPathPrefix</label>
+          <input v-model="form.playPathPrefix" class="input" readonly />
+          <p class="muted" style="font-size: 12px; margin: 6px 0 0">自动填充；播放入口为该前缀下的 index.m3u8</p>
+        </div>
         <div class="form-row">
           <label>推流服务器 ingestUrl</label>
-          <input v-model="form.ingestUrl" class="input" placeholder="rtmp://host/live" />
+          <input v-model="form.ingestUrl" class="input" readonly />
         </div>
         <div class="form-row">
           <label>串流密钥 streamKey</label>
-          <input v-model="form.streamKey" class="input" />
+          <input v-model="form.streamKey" class="input" readonly />
         </div>
-        <div class="form-row">
-          <label>播放路径前缀 playPathPrefix</label>
-          <input v-model="form.playPathPrefix" class="input" placeholder="/live/movie_room_1" />
-        </div>
+
         <div class="form-row">
           <label>播放密码（可选，不改请留空）</label>
           <input v-model="form.playPassword" class="input" type="password" />

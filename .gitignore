@@ -7,3 +7,7 @@ frontend/dist/
 *.tmp
 .DS_Store
 .idea/
+tools/mediamtx/mediamtx.exe
+tools/mediamtx/mediamtx.zip
+tools/mediamtx/LICENSE
+release/server_running/

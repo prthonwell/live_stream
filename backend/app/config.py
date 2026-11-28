@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     public_base_url: str = "http://127.0.0.1:8080"
     default_stream_play_password: str = "123456"
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+    mediamtx_api_base: str = "http://127.0.0.1:9997"
+    mediamtx_api_timeout_sec: float = 3.0
+    default_ingest_url: str = "rtmp://127.0.0.1/live"
 
 
 @lru_cache

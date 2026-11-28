@@ -47,7 +47,7 @@
 ```
 OBS --RTMP+streamKey--> 流媒体
                            |
-管理员配置 stream（ingestUrl / streamKey / playPathPrefix）
+管理员配置 stream（ingestUrl / streamKey / playPathPrefix，如 `/live/movie` → HLS `/live/movie/index.m3u8`）
                            |
 观众登录 → 广场 → 播放页输入流密码
                            |

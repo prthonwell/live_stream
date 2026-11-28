@@ -224,7 +224,7 @@ admin 若列表已含 `ingestUrl` 等可少打详情；否则配置时再 GET。
 | creatorName | string |
 | ingestUrl | string \| null |
 | streamKey | string \| null |
-| playPathPrefix | string \| null |
+| playPathPrefix | string \| null | 如 `/live/movie`；播放入口 `{prefix}/index.m3u8` |
 | enabled | bool |
 | createdAt | string |
 | updatedAt | string |
@@ -241,7 +241,7 @@ admin 若列表已含 `ingestUrl` 等可少打详情；否则配置时再 GET。
 | name | string | 否 | |
 | ingestUrl | string \| null | 否 | |
 | streamKey | string \| null | 否 | |
-| playPathPrefix | string \| null | 否 | |
+| playPathPrefix | string \| null | 否 | 目录前缀，播放为 `{prefix}/index.m3u8` |
 | playPassword | string | 否 | 不改则不传；若传必须非空（禁止清空） |
 | enabled | bool | 否 | |
 

@@ -4,6 +4,10 @@ export function listStreams(q = '') {
   return http.get('/streams', { params: { q: q || undefined } })
 }
 
+export function listMediaPaths() {
+  return http.get('/streams/media-paths')
+}
+
 export function createStream(payload = {}) {
   return http.post('/streams', payload)
 }

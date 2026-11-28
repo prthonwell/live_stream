@@ -32,7 +32,7 @@ npm run dev
 
 ### 播放与推流
 
-1. 管理员登录 → 广场「创建视频流」→ 配置 `ingestUrl` / `streamKey` / `playPathPrefix`（如 `/live/movie`）。
+1. 管理员登录 → 广场「创建视频流」→ 配置 `ingestUrl` / `streamKey` / `playPathPrefix`（如 `/live/movie`，播放入口为 `/live/movie/index.m3u8`）。
 2. OBS 推流到 `ingestUrl`，串流密钥用 `streamKey`。
 3. 流媒体输出 HLS 后，观众登录 → 进播放页 → 输入流密码（新建默认 `123456`）。
 

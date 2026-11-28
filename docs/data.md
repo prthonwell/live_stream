@@ -105,7 +105,7 @@
       "playPasswordHash": "$2b$12$..............................................",
       "ingestUrl": "rtmp://your-domain.com/live",
       "streamKey": "movie_room_1",
-      "playPathPrefix": "/live/movie_room_1",
+      "playPathPrefix": "/live/movie",
       "enabled": true,
       "createdAt": "2026-11-27T14:00:00+08:00",
       "updatedAt": "2026-11-27T15:00:00+08:00"
@@ -125,7 +125,7 @@
 | `playPasswordHash` | string | 是 | 流播放密码哈希；记录上必须始终有值 |
 | `ingestUrl` | string \| null | 否 | 推流服务器地址 |
 | `streamKey` | string \| null | 否 | 推流串流密钥 / 流名 |
-| `playPathPrefix` | string \| null | 否 | HLS 路径前缀，如 `/live/movie_room_1` |
+| `playPathPrefix` | string \| null | 否 | HLS 目录前缀，如 `/live/movie`；入口文件为 `{prefix}/index.m3u8` |
 | `enabled` | bool | 是 | 是否启用 |
 | `createdAt` | string | 是 | 创建时间 |
 | `updatedAt` | string | 是 | 最后修改时间 |

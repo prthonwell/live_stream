@@ -39,8 +39,10 @@ defineProps({
   display: block;
   height: 100%;
   width: auto;
+  min-width: 100vw;
   flex-shrink: 0;
   object-fit: cover;
+  object-position: center center;
   user-select: none;
 }
 

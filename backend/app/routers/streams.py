@@ -3,10 +3,11 @@ from fastapi import APIRouter, Depends, Query
 
 from app.config import get_settings
 from app.crypto.passwords import hash_password, verify_password
-from app.crypto.play_url import sign_play_url
+from app.crypto.play_url import normalize_play_path_prefix, sign_play_url
 from app.crypto.tokens import create_play_session_token, decode_token
 from app.deps import get_current_user, require_admin
 from app.errors import AppError, ok
+from app.mediamtx import list_media_paths
 from app.schemas import PlayRefreshRequest, PlayRequest, StreamCreate, StreamUpdate
 from app.store import streams as streams_store
 from app.util_id import new_id
@@ -110,6 +111,13 @@ def create_stream(body: StreamCreate, admin: dict = Depends(require_admin)):
     return ok(_admin_detail(stream))
 
 
+@router.get("/media-paths")
+def media_paths(admin: dict = Depends(require_admin)):
+    """List paths currently known by MediaMTX (admin)."""
+    _ = admin
+    return ok(list_media_paths())
+
+
 @router.get("/{stream_id}")
 def get_stream(stream_id: str, admin: dict = Depends(require_admin)):
     _ = admin
@@ -133,7 +141,7 @@ def update_stream(stream_id: str, body: StreamUpdate, admin: dict = Depends(requ
     if body.streamKey is not None:
         stream["streamKey"] = body.streamKey
     if body.playPathPrefix is not None:
-        stream["playPathPrefix"] = body.playPathPrefix
+        stream["playPathPrefix"] = normalize_play_path_prefix(body.playPathPrefix) or None
     if body.playPassword is not None:
         if body.playPassword == "":
             raise AppError(400, 40001, "不能清空流播放密码")

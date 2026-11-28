@@ -1,21 +1,13 @@
-# Example Nginx for single-host deploy.
-# Adjust root, upstream ports, and PLAY_URL_SECRET to match production.
-#
-# HMAC must match backend: string_to_sign = "GET\n{path_prefix}\n{exp}"
-# For production prefer lua / secure_link module aligned with that algorithm,
-# or auth_request to a tiny verify endpoint. Below uses a simple auth_request pattern.
-
 upstream live_api {
     server 127.0.0.1:8000;
 }
 
-# Optional: MediaMTX / SRS HLS upstream
 upstream live_hls {
     server 127.0.0.1:8888;
 }
 
 server {
-    listen 80;
+    listen 80 default_server;
     server_name _;
 
     root /var/www/live_stream/frontend/dist;
@@ -33,14 +25,13 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # HLS: require exp+sig query; verification can be delegated to API / internal script.
-    # Minimal placeholder: proxy HLS and document that signature check must be enabled
-    # before public exposure (see docs/backend.md §3.5).
+    # HLS from MediaMTX
     location /live/ {
-        # TODO: enable signature verification before going public
         proxy_pass http://live_hls;
         proxy_http_version 1.1;
         proxy_buffering off;
+        proxy_set_header Host $host;
         add_header Access-Control-Allow-Origin *;
+        add_header Cache-Control no-cache;
     }
 }

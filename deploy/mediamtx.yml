@@ -1,0 +1,35 @@
+# Minimal MediaMTX for OBS RTMP -> HLS
+# OBS:  Server = rtmp://<host>/live   Stream Key = <name>
+# HLS:  http://127.0.0.1:8888/live/<name>/index.m3u8
+# App playPathPrefix should be: /live/<name>
+
+logLevel: info
+logDestinations: [stdout]
+
+rtsp: false
+webrtc: false
+srt: false
+moq: false
+
+# Control API — bind localhost only; used by backend to list live publishes
+api: true
+apiAddress: 127.0.0.1:9997
+
+rtmp: true
+rtmpAddress: :1935
+
+hls: true
+hlsAddress: :8888
+hlsAlwaysRemux: true
+hlsVariant: mpegts
+hlsSegmentCount: 7
+hlsSegmentDuration: 2s
+hlsPartDuration: 200ms
+hlsSegmentMaxSize: 50M
+hlsAllowOrigins: ["*"]
+
+pathDefaults:
+  source: publisher
+
+paths:
+  all_others:
