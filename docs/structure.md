@@ -8,6 +8,8 @@
 | [backend.md](./backend.md) | 实现、环境变量、创建默认值、接口可见性、加密、API |
 | [frontend.md](./frontend.md) | 页面、路由、调接口、UI、播放器 |
 
+部署机地址与规格见下文 **§5.1**。
+
 ---
 
 ## 1. 技术栈
@@ -71,6 +73,7 @@ OBS --RTMP+streamKey--> 流媒体
 | bcrypt / JWT / playSession / HMAC | **backend.md §3** |
 | 前端凭证、HTTP、各页调接口 | **frontend.md §2～§4** |
 | UI 风格与响应式 | **frontend.md §1.1～§1.2** |
+| 部署机 IP / 规格 | **structure.md §5.1** |
 
 ---
 
@@ -83,7 +86,34 @@ https://domain/live/    HLS（验签）
 rtmp://domain/live      推流（流媒体鉴权）
 ```
 
+未绑域名时，用公网 IP 访问（端口按 Nginx / 流媒体实际开放为准），例如：
+
+```
+http(s)://47.112.142.86/          Vue dist
+http(s)://47.112.142.86/api/      FastAPI
+http(s)://47.112.142.86/live/     HLS（验签）
+rtmp://47.112.142.86/live         推流
+```
+
+`PUBLIC_BASE_URL`、流配置里的 `ingestUrl` 等应与对外可达地址一致 → **backend.md §1**。  
 数据目录文件列表 → **data.md §1**。
+
+### 5.1 当前部署机（方案 B：OBS 在家，业务在云）
+
+阿里云轻量应用服务器；片源不落盘，本机只跑前端静态、FastAPI、流媒体、Nginx。
+
+| 项 | 值 |
+|----|-----|
+| 公网地址 | `47.112.142.86` |
+| 私网地址 | `172.17.24.17` |
+| vCPU | 2 |
+| 内存 | 2 GiB |
+| 系统盘 | 40 GiB |
+| 公网流量 | 无固定流量（不另计流量费） |
+| 峰值公网带宽 | 200 Mbps |
+| 固定公网地址 | 1 × IPv4 |
+
+SSH / 运维走公网 IP；同地域云产品内网互通可用私网 IP。规格变更或换机时同步改本表。
 
 ---
 
