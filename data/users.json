@@ -4,13 +4,13 @@
     {
       "id": "usr_admin_seed00000000000001",
       "username": "admin",
-      "passwordHash": "$2b$12$z5L5A2CIThA8u6Ok/iI8EOIAIQn/AdPYh4rrnnfW0cWOXJPczc/Ha",
+      "passwordHash": "$2b$12$AGMObNCcZjMDOCDW/G09RunwjERqfWKUmhYxi28ifVllztB0jrV3.",
       "role": "admin",
       "allowedIps": [],
-      "displayName": "管理员",
+      "displayName": "管理员T",
       "enabled": true,
       "createdAt": "2026-11-27T12:00:00+08:00",
-      "updatedAt": "2026-11-27T12:00:00+08:00"
+      "updatedAt": "2026-11-28T10:07:34+08:00"
     },
     {
       "id": "usr_alice_seed00000000000001",

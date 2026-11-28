@@ -28,22 +28,44 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="page" style="max-width: 420px; padding-top: 64px">
-    <h1 style="margin-bottom: 8px">登录</h1>
-    <p class="muted" style="margin-bottom: 24px">账号密码登录 · Token 有效 4 小时</p>
-    <form @submit.prevent="onSubmit">
-      <div class="form-row">
-        <label>用户名</label>
-        <input v-model="username" class="input" autocomplete="username" required />
-      </div>
-      <div class="form-row">
-        <label>密码</label>
-        <input v-model="password" class="input" type="password" autocomplete="current-password" required />
-      </div>
-      <p v-if="error" class="error">{{ error }}</p>
-      <button class="btn btn-primary" style="width: 100%" type="submit" :disabled="loading">
-        {{ loading ? '登录中…' : '登录' }}
-      </button>
-    </form>
+  <div class="login-screen">
+    <div class="login-panel glass-panel">
+      <h1 class="page-title">登录</h1>
+      <form @submit.prevent="onSubmit">
+        <div class="form-row">
+          <label>用户名</label>
+          <input v-model="username" class="input" autocomplete="username" required />
+        </div>
+        <div class="form-row">
+          <label>密码</label>
+          <input v-model="password" class="input" type="password" autocomplete="current-password" required />
+        </div>
+        <p v-if="error" class="error">{{ error }}</p>
+        <button class="btn btn-primary" style="width: 100%" type="submit" :disabled="loading">
+          {{ loading ? '登录中…' : '登录' }}
+        </button>
+      </form>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.login-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.login-panel {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 24px;
+}
+
+.login-panel h1 {
+  margin: 0 0 24px;
+  font-size: 32px;
+}
+</style>

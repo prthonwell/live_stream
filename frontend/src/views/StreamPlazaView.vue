@@ -118,8 +118,8 @@ async function onDelete() {
   <div>
     <AppTopBar v-model:search="q" show-search />
     <main class="page">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px">
-        <h2 style="margin: 0">视频流广场</h2>
+      <div class="page-toolbar">
+        <h2 class="page-title">视频流广场</h2>
         <button v-if="user.isAdmin" class="btn btn-primary" type="button" @click="onCreate">创建视频流</button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>

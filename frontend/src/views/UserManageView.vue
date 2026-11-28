@@ -122,38 +122,42 @@ async function remove(u) {
   <div>
     <AppTopBar />
     <main class="page">
-      <div style="display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 16px">
-        <h2 style="margin: 0">用户管理</h2>
+      <div class="page-toolbar">
+        <h2 class="page-title">用户管理</h2>
         <button class="btn btn-primary" type="button" @click="openCreate">创建用户</button>
       </div>
-      <input v-model="q" class="input" style="margin-bottom: 16px" placeholder="搜索用户名 / 展示名" />
+      <div class="glass-panel" style="padding: 12px; margin-bottom: 16px">
+        <input v-model="q" class="input" placeholder="搜索用户名 / 展示名" />
+      </div>
       <p v-if="error" class="error">{{ error }}</p>
-      <div style="overflow-x: auto">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>用户名</th>
-              <th>展示名</th>
-              <th>角色</th>
-              <th>IP</th>
-              <th>状态</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="u in users" :key="u.id">
-              <td>{{ u.username }}</td>
-              <td>{{ u.displayName }}</td>
-              <td>{{ u.role }}</td>
-              <td class="muted">{{ (u.allowedIps || []).join(', ') || '-' }}</td>
-              <td>{{ u.enabled ? '启用' : '禁用' }}</td>
-              <td>
-                <button class="btn btn-ghost" type="button" @click="openEdit(u)">编辑</button>
-                <button class="btn" type="button" @click="remove(u)">删除</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="glass-panel">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>用户名</th>
+                <th>展示名</th>
+                <th>角色</th>
+                <th>IP</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="u in users" :key="u.id">
+                <td>{{ u.username }}</td>
+                <td>{{ u.displayName }}</td>
+                <td>{{ u.role }}</td>
+                <td class="muted">{{ (u.allowedIps || []).join(', ') || '-' }}</td>
+                <td>{{ u.enabled ? '启用' : '禁用' }}</td>
+                <td>
+                  <button class="btn btn-ghost" type="button" @click="openEdit(u)">编辑</button>
+                  <button class="btn" type="button" @click="remove(u)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
       <p v-if="!loading && !users.length" class="muted">暂无用户</p>
     </main>

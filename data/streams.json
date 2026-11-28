@@ -1,4 +1,18 @@
 {
   "version": 1,
-  "streams": []
+  "streams": [
+    {
+      "id": "str_3246eb2ba646433482c5a394bbfdf525",
+      "name": "本地测试流",
+      "creatorUserId": "usr_admin_seed00000000000001",
+      "creatorName": "管理员",
+      "playPasswordHash": "$2b$12$feg5x5Q4Q8FHrRwWLQT71O4SMuPVREFaiIu2BQep9KyshYfJ02rn6",
+      "ingestUrl": null,
+      "streamKey": null,
+      "playPathPrefix": null,
+      "enabled": true,
+      "createdAt": "2026-11-28T09:02:13+08:00",
+      "updatedAt": "2026-11-28T09:02:13+08:00"
+    }
+  ]
 }

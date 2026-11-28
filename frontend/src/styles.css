@@ -1,10 +1,15 @@
 :root {
   --yt-red: #ff0000;
-  --yt-bg: #ffffff;
-  --yt-bg-muted: #f9f9f9;
-  --yt-text: #0f0f0f;
-  --yt-text-secondary: #606060;
-  --yt-border: #e5e5e5;
+  --yt-bg: transparent;
+  --yt-bg-muted: rgba(255, 255, 255, 0.12);
+  --yt-text: #f5f5f5;
+  --yt-text-secondary: rgba(255, 255, 255, 0.72);
+  --yt-border: rgba(255, 255, 255, 0.16);
+  --glass-bg: rgba(16, 16, 20, 0.48);
+  --glass-bg-strong: rgba(12, 12, 16, 0.62);
+  --glass-blur: 16px;
+  --glass-radius: 16px;
+  --edge-fade: linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 70%);
 }
 
 * {
@@ -18,7 +23,13 @@ body,
   min-height: 100%;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color: var(--yt-text);
-  background: var(--yt-bg);
+  background: #050505;
+}
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
 }
 
 a {
@@ -39,8 +50,14 @@ textarea {
   padding: 10px 16px;
   min-height: 44px;
   cursor: pointer;
-  background: var(--yt-bg-muted);
-  color: var(--yt-text);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .btn-primary {
@@ -48,8 +65,12 @@ textarea {
   color: #fff;
 }
 
+.btn-primary:hover {
+  background: #e60000;
+}
+
 .btn-ghost {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--yt-border);
 }
 
@@ -57,16 +78,43 @@ textarea {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--yt-border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 10px 12px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.input:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+
+.input option {
+  color: #111;
 }
 
 .card {
   border: 1px solid var(--yt-border);
-  border-radius: 12px;
+  border-radius: var(--glass-radius);
   overflow: hidden;
-  background: #fff;
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
 }
 
 .muted {
@@ -75,24 +123,46 @@ textarea {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--yt-border);
-  background: #fff;
+  border-bottom: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)),
+    var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(1.2);
   position: sticky;
   top: 0;
   z-index: 10;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+.topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 28px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.28), transparent);
 }
 
 .brand {
   font-weight: 700;
   white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
 }
 
 .topbar-search {
-  flex: 1;
-  max-width: 640px;
+  flex: 0 1 240px;
+  width: 240px;
+  max-width: 240px;
+  min-width: 0;
 }
 
 .topbar-actions {
@@ -100,12 +170,59 @@ textarea {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  .topbar-search {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .topbar-actions {
+    margin-left: auto;
+  }
 }
 
 .page {
   padding: 16px;
   max-width: 1200px;
   margin: 0 auto;
+}
+
+.page-title {
+  margin: 0;
+  color: #fff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+.page-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--yt-border);
+  border-radius: var(--glass-radius);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  position: relative;
+}
+
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .grid {
@@ -128,17 +245,22 @@ textarea {
 
 .thumb {
   aspect-ratio: 16 / 9;
-  background: #111;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 40%),
+    rgba(0, 0, 0, 0.55);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
+  letter-spacing: 0.08em;
+  font-weight: 700;
 }
 
 .dialog-mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -149,11 +271,15 @@ textarea {
 .dialog {
   width: 100%;
   max-width: 560px;
-  background: #fff;
+  background: rgba(18, 18, 22, 0.82);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 16px 16px 0 0;
   padding: 16px;
   max-height: 90vh;
   overflow: auto;
+  color: #fff;
+  box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.4);
 }
 
 @media (min-width: 768px) {
@@ -161,7 +287,7 @@ textarea {
     align-items: center;
   }
   .dialog {
-    border-radius: 12px;
+    border-radius: 14px;
   }
 }
 
@@ -173,11 +299,18 @@ textarea {
   display: block;
   margin-bottom: 6px;
   font-size: 14px;
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .error {
-  color: #c62828;
+  color: #ff8a80;
   font-size: 14px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
 }
 
 .table {
@@ -187,14 +320,32 @@ textarea {
 
 .table th,
 .table td {
-  border-bottom: 1px solid var(--yt-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   text-align: left;
-  padding: 10px 8px;
+  padding: 12px 10px;
   vertical-align: top;
+  color: #fff;
+}
+
+.table th {
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.table tbody tr {
+  transition: background 0.15s ease;
+}
+
+.table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .player-shell {
   background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .player-shell video {
