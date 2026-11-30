@@ -8,6 +8,10 @@ export function me() {
   return http.get('/auth/me')
 }
 
+export function updateMe(payload) {
+  return http.put('/auth/me', payload)
+}
+
 export function logout() {
   return http.post('/auth/logout')
 }

@@ -58,6 +58,11 @@ class UserUpdate(BaseModel):
     enabled: Optional[bool] = None
 
 
+class SelfProfileUpdate(BaseModel):
+    displayName: Optional[str] = None
+    password: Optional[str] = None
+
+
 class StreamCreate(BaseModel):
     name: Optional[str] = None
 

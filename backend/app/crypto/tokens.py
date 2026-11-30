@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from uuid import uuid4
 
 import jwt
 
@@ -17,12 +18,15 @@ def _encode(payload: dict[str, Any], ttl_sec: int) -> str:
     return jwt.encode(body, settings.jwt_secret, algorithm="HS256")
 
 
-def create_access_token(*, user_id: str, username: str, role: str) -> str:
+def create_access_token(*, user_id: str, username: str, role: str) -> tuple[str, str]:
+    """Return (jwt, jti). Caller must register jti in the single-login session map."""
     settings = get_settings()
-    return _encode(
-        {"sub": user_id, "username": username, "role": role, "type": "access"},
+    jti = uuid4().hex
+    token = _encode(
+        {"sub": user_id, "username": username, "role": role, "type": "access", "jti": jti},
         settings.access_token_ttl_sec,
     )
+    return token, jti
 
 
 def create_play_session_token(*, user_id: str, stream_id: str) -> str:
