@@ -14,7 +14,9 @@ class Settings(BaseSettings):
     play_url_refresh_after_sec: int = 480
     play_session_ttl_sec: int = 14400
     access_token_ttl_sec: int = 14400
-    public_base_url: str = "http://127.0.0.1:8080"
+    # Empty = same-origin relative play URLs (works with Vite :5173 and Nginx).
+    # Production should set PUBLIC_BASE_URL to the public site origin.
+    public_base_url: str = ""
     default_stream_play_password: str = "123456"
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     mediamtx_api_base: str = "http://127.0.0.1:9997"

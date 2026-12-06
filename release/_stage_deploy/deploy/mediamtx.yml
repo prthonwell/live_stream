@@ -1,0 +1,42 @@
+# Minimal MediaMTX for OBS RTMP -> HLS (compatible with v1.11.3)
+# OBS:  Server = rtmp://<host>/live
+#       Stream Key = <name>?pass=<publishKey>
+# HLS:  http://127.0.0.1:8888/live/<name>/index.m3u8
+
+logLevel: info
+logDestinations: [stdout]
+
+authMethod: http
+authHTTPAddress: http://127.0.0.1:8000/api/internal/mediamtx-auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+  - action: read
+  - action: playback
+
+rtsp: false
+webrtc: false
+srt: false
+
+api: true
+apiAddress: 127.0.0.1:9997
+
+rtmp: true
+rtmpAddress: :1935
+
+hls: true
+hlsAddress: :8888
+hlsAlwaysRemux: true
+hlsVariant: mpegts
+hlsSegmentCount: 7
+hlsSegmentDuration: 2s
+hlsPartDuration: 200ms
+hlsSegmentMaxSize: 50M
+hlsAllowOrigin: '*'
+
+pathDefaults:
+  source: publisher
+
+paths:
+  all_others:

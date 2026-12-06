@@ -1,7 +1,9 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from app.avatars import avatars_dir
 from app.config import get_settings
 from app.errors import AppError, error_response
 from app.routers import auth, health, streams, users, verify
@@ -38,3 +40,4 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(streams.router)
 app.include_router(verify.router)
+app.mount("/api/avatars", StaticFiles(directory=str(avatars_dir())), name="avatars")

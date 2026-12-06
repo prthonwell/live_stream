@@ -5,6 +5,7 @@ from fastapi import Depends, Header
 
 from app.crypto.tokens import decode_token
 from app.errors import AppError
+from app.permissions import user_can_publish
 from app.sessions import login_sessions
 from app.store import users as users_store
 
@@ -33,4 +34,10 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict[s
 def require_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     if user.get("role") != "admin":
         raise AppError(403, 40300, "无权限")
+    return user
+
+
+def require_publisher(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    if not user_can_publish(user):
+        raise AppError(403, 40300, "无推流权限")
     return user

@@ -11,3 +11,5 @@ tools/mediamtx/mediamtx.exe
 tools/mediamtx/mediamtx.zip
 tools/mediamtx/LICENSE
 release/server_running/
+data/avatars/*
+!data/avatars/default.svg

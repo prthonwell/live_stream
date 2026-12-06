@@ -14,6 +14,11 @@ function destroy() {
     hls.destroy()
     hls = null
   }
+  const video = videoRef.value
+  if (video) {
+    video.removeAttribute('src')
+    video.load()
+  }
 }
 
 function load(url) {
@@ -24,9 +29,17 @@ function load(url) {
     hls = new Hls()
     hls.loadSource(url)
     hls.attachMedia(video)
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      video.play().catch(() => {})
+    })
   } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
     video.src = url
+    video.play().catch(() => {})
   }
+}
+
+function reload() {
+  if (props.playUrl) load(props.playUrl)
 }
 
 watch(
@@ -36,6 +49,8 @@ watch(
 )
 
 onBeforeUnmount(destroy)
+
+defineExpose({ reload })
 </script>
 
 <template>

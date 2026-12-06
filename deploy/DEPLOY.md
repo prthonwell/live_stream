@@ -87,7 +87,8 @@ nginx -t && systemctl reload nginx
 ## 6. 流媒体（MediaMTX）
 
 将 `deploy/mediamtx.yml` 拷到 `/opt/mediamtx/mediamtx.yml`，并用 `deploy/mediamtx.service` 常驻。  
-OBS：`rtmp://<公网>/live` + 串流密钥（如 `movie`）。  
+确认 `authHTTPAddress` 指向本机 FastAPI（默认 `http://127.0.0.1:8000/api/internal/mediamtx-auth`）。  
+OBS：服务器 `rtmp://<公网>/live`；串流密钥写成 `movie?pass=<推流密钥>`（密钥在网站「编辑资料」里生成，32 位；IP 须在账号推流 IP 白名单内）。  
 网站配置时从 MediaMTX 已接入流中选择；`playPathPrefix` 形如 `/live/movie`（播放入口 `/live/movie/index.m3u8`）。
 
 本地也可用解压目录下的 `python serve_local.py`（静态 + 反代 `/api` 与 `/live`，监听 `127.0.0.1:8080`）。

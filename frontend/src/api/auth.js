@@ -8,8 +8,13 @@ export function me() {
   return http.get('/auth/me')
 }
 
-export function updateMe(payload) {
-  return http.put('/auth/me', payload)
+/** @param {FormData} formData */
+export function updateMe(formData) {
+  return http.put('/auth/me', formData)
+}
+
+export function regeneratePublishKey() {
+  return http.post('/auth/me/publish-key')
 }
 
 export function logout() {

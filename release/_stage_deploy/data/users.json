@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "users": [
+    {
+      "id": "usr_admin_seed00000000000001",
+      "username": "admin",
+      "passwordHash": "$2b$12$AGMObNCcZjMDOCDW/G09RunwjERqfWKUmhYxi28ifVllztB0jrV3.",
+      "role": "admin",
+      "allowedIps": [],
+      "displayName": "管理员T",
+      "avatar": "avatars/usr_admin_seed00000000000001.jpg",
+      "canPublish": true,
+      "publishIps": [
+        "127.0.0.1"
+      ],
+      "publishKey": "9ffcfffd4c2ed6037e3db7168ee82b3f",
+      "enabled": true,
+      "createdAt": "2026-11-27T12:00:00+08:00",
+      "updatedAt": "2026-12-06T14:57:03+08:00"
+    },
+    {
+      "id": "usr_alice_seed00000000000001",
+      "username": "alice",
+      "passwordHash": "$2b$12$VaPx0SJqFUOXrQ5rnroVm.3qdy5dRynm73N2N84mT0uT9GNYPTFbK",
+      "role": "user",
+      "allowedIps": [],
+      "displayName": "Alice",
+      "avatar": null,
+      "canPublish": false,
+      "publishIps": [],
+      "publishKey": null,
+      "enabled": true,
+      "createdAt": "2026-11-27T13:00:00+08:00",
+      "updatedAt": "2026-11-27T13:00:00+08:00"
+    }
+  ]
+}

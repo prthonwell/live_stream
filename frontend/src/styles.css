@@ -165,24 +165,11 @@ textarea {
   min-width: 0;
 }
 
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-
 @media (max-width: 767px) {
   .topbar-search {
-    order: 3;
-    flex: 1 1 100%;
-    width: 100%;
+    flex: 1 1 140px;
+    width: auto;
     max-width: none;
-  }
-
-  .topbar-actions {
-    margin-left: auto;
   }
 }
 

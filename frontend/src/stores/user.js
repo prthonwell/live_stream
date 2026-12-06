@@ -9,6 +9,9 @@ export const useUserStore = defineStore('user', () => {
   const user = ref(JSON.parse(sessionStorage.getItem(USER_KEY) || 'null'))
 
   const isAdmin = computed(() => user.value?.role === 'admin')
+  const canPublish = computed(
+    () => user.value?.role === 'admin' || !!user.value?.canPublish,
+  )
   const isLoggedIn = computed(() => !!accessToken.value)
 
   function setSession(token, profile) {
@@ -25,5 +28,5 @@ export const useUserStore = defineStore('user', () => {
     sessionStorage.removeItem(USER_KEY)
   }
 
-  return { accessToken, user, isAdmin, isLoggedIn, setSession, clear }
+  return { accessToken, user, isAdmin, canPublish, isLoggedIn, setSession, clear }
 })

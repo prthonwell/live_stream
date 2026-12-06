@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+node_modules/
+frontend/dist/
+*.tmp
+.DS_Store
+.idea/
+tools/mediamtx/mediamtx.exe
+tools/mediamtx/mediamtx.zip
+tools/mediamtx/LICENSE
+release/server_running/
+data/avatars/*
+!data/avatars/default.svg

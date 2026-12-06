@@ -16,6 +16,24 @@ const routes = [
     component: () => import('../views/UserManageView.vue'),
     meta: { requiresAuth: true, requiresAdmin: true },
   },
+  {
+    path: '/admin/rooms',
+    name: 'admin-rooms',
+    component: () => import('../views/AdminRoomsView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },
+  {
+    path: '/admin/media',
+    name: 'admin-media',
+    component: () => import('../views/AdminMediaView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },
+  {
+    path: '/help',
+    name: 'help',
+    component: () => import('../views/HelpDocsView.vue'),
+    meta: { requiresAuth: true },
+  },
   { path: '/', redirect: '/streams' },
 ]
 

@@ -8,8 +8,10 @@ import {
   getStream,
   listMediaPaths,
   listStreams,
+  playStream,
   updateStream,
 } from '../api/streams'
+import { regeneratePublishKey } from '../api/auth'
 import { useUserStore } from '../stores/user'
 
 const user = useUserStore()
@@ -26,6 +28,14 @@ const mediaPaths = ref([])
 const mediaLoading = ref(false)
 const mediaError = ref('')
 const selectedPath = ref('')
+const copyBusy = ref(false)
+const copyHint = ref('')
+
+const showJoin = ref(false)
+const joining = ref(false)
+const joinError = ref('')
+const joinPassword = ref('')
+const joinTarget = ref(null)
 
 const form = ref({
   id: '',
@@ -57,8 +67,43 @@ watch(q, () => {
 
 onMounted(load)
 
-function openPlay(id) {
-  router.push(`/streams/${id}/play`)
+function sessionKey(id) {
+  return `ls_play_session_${id}`
+}
+
+function openJoin(s) {
+  joinTarget.value = s
+  joinPassword.value = ''
+  joinError.value = ''
+  showJoin.value = true
+}
+
+function closeJoin() {
+  if (joining.value) return
+  showJoin.value = false
+  joinTarget.value = null
+  joinPassword.value = ''
+  joinError.value = ''
+}
+
+async function submitJoin() {
+  const s = joinTarget.value
+  if (!s || joining.value) return
+  joining.value = true
+  joinError.value = ''
+  try {
+    const res = await playStream(s.id, joinPassword.value)
+    const token = res.data?.playSessionToken
+    if (token) sessionStorage.setItem(sessionKey(s.id), token)
+    showJoin.value = false
+    joinTarget.value = null
+    joinPassword.value = ''
+    await router.push(`/streams/${s.id}/play`)
+  } catch (e) {
+    joinError.value = e.message || '进入失败'
+  } finally {
+    joining.value = false
+  }
 }
 
 async function onCreate() {
@@ -93,6 +138,39 @@ function applySelectedPath() {
   form.value.ingestUrl = item.ingestUrl || form.value.ingestUrl
   if (!form.value.name || form.value.name === '未命名直播') {
     form.value.name = item.streamKey || item.name || form.value.name
+  }
+  copyHint.value = ''
+}
+
+async function ensurePublishKey() {
+  let key = user.user?.publishKey || ''
+  if (key) return key
+  const res = await regeneratePublishKey()
+  user.setSession(user.accessToken, res.data)
+  return res.data?.publishKey || ''
+}
+
+async function copyObsStreamKey() {
+  copyHint.value = ''
+  const name = (form.value.streamKey || '').trim()
+  if (!name) {
+    copyHint.value = '请先选择已接入流，得到推流名称'
+    return
+  }
+  copyBusy.value = true
+  try {
+    const key = await ensurePublishKey()
+    if (!key) {
+      copyHint.value = '没有推流密钥，请先在资料里生成'
+      return
+    }
+    const text = `${name}?pass=${key}`
+    await navigator.clipboard.writeText(text)
+    copyHint.value = `已复制：${text}`
+  } catch (e) {
+    copyHint.value = e.message || '复制失败'
+  } finally {
+    copyBusy.value = false
   }
 }
 
@@ -162,7 +240,16 @@ function pathLabel(p) {
   const size = p.width && p.height ? `${p.width}×${p.height}` : ''
   const state = p.ready ? '推流中' : p.online ? '在线' : '空闲'
   const tracks = (p.tracks || []).join('+')
-  return [p.name, state, size, tracks].filter(Boolean).join(' · ')
+  const ip = p.publisherIp ? `IP ${p.publisherIp}` : ''
+  return [p.name, state, size, tracks, ip].filter(Boolean).join(' · ')
+}
+
+function ownerName(s) {
+  return s?.creatorName || '房主'
+}
+
+function ownerAvatar(s) {
+  return s?.creatorAvatarUrl || '/api/avatars/default.svg'
 }
 </script>
 
@@ -172,29 +259,75 @@ function pathLabel(p) {
     <main class="page">
       <div class="page-toolbar">
         <h2 class="page-title">视频流广场</h2>
-        <button v-if="user.isAdmin" class="btn btn-primary" type="button" @click="onCreate">创建视频流</button>
+        <button v-if="user.canPublish" class="btn btn-primary" type="button" @click="onCreate">创建房间</button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
       <p v-if="loading" class="muted">加载中…</p>
       <div v-else class="grid">
         <article v-for="s in streams" :key="s.id" class="card">
-          <div class="thumb" role="button" tabindex="0" @click="openPlay(s.id)" @keydown.enter="openPlay(s.id)">
+          <div class="thumb" role="button" tabindex="0" @click="openJoin(s)" @keydown.enter="openJoin(s)">
             {{ s.enabled ? 'LIVE' : 'OFF' }}
           </div>
           <div style="padding: 12px">
-            <h3 style="margin: 0 0 6px; font-size: 16px; cursor: pointer" @click="openPlay(s.id)">{{ s.name }}</h3>
-            <p class="muted" style="margin: 0 0 10px; font-size: 13px">{{ s.creatorName }}</p>
-            <button v-if="user.isAdmin" class="btn btn-ghost" type="button" @click="openConfig(s.id)">配置</button>
+            <h3 style="margin: 0 0 8px; font-size: 16px; cursor: pointer" @click="openJoin(s)">{{ s.name }}</h3>
+            <div class="owner-row">
+              <img class="owner-avatar" :src="ownerAvatar(s)" alt="" />
+              <span class="muted owner-name">{{ ownerName(s) }}</span>
+            </div>
+            <button
+              v-if="user.isAdmin || s.creatorUserId === user.user?.id"
+              class="btn btn-ghost"
+              type="button"
+              style="margin-top: 10px"
+              @click="openConfig(s.id)"
+            >
+              配置
+            </button>
           </div>
         </article>
       </div>
       <p v-if="!loading && !streams.length" class="muted">暂无视频流</p>
     </main>
 
+    <div v-if="showJoin" class="dialog-mask" @click.self="closeJoin">
+      <div class="dialog" style="max-width: 420px">
+        <h3 style="margin-top: 0">进入房间</h3>
+        <div v-if="joinTarget" class="owner-row" style="margin-bottom: 14px">
+          <img class="owner-avatar" :src="ownerAvatar(joinTarget)" alt="" />
+          <div style="min-width: 0">
+            <div style="font-weight: 600">{{ joinTarget.name }}</div>
+            <div class="muted" style="font-size: 13px">房主 {{ ownerName(joinTarget) }}</div>
+          </div>
+        </div>
+        <form @submit.prevent="submitJoin">
+          <div class="form-row">
+            <label>播放密码</label>
+            <input
+              v-model="joinPassword"
+              class="input"
+              type="password"
+              required
+              autofocus
+              autocomplete="current-password"
+            />
+          </div>
+          <p v-if="joinError" class="error">{{ joinError }}</p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button class="btn btn-primary" type="submit" :disabled="joining">
+              {{ joining ? '进入中…' : '进入播放' }}
+            </button>
+            <button class="btn" type="button" :disabled="joining" @click="closeJoin">取消</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div v-if="showConfig" class="dialog-mask" @click.self="showConfig = false">
       <div class="dialog">
         <h3>配置视频流</h3>
-        <p class="muted" style="font-size: 13px">从 MediaMTX 已接入的流中选择；默认播放密码 123456，留空表示不改密码。</p>
+        <p class="muted" style="font-size: 13px">
+          选择你正在推送的流。OBS 里填 <code>推流名称?pass=推流密钥</code>。播放密码留空表示不修改。
+        </p>
 
         <div class="form-row">
           <label>名称</label>
@@ -228,8 +361,22 @@ function pathLabel(p) {
           <input v-model="form.ingestUrl" class="input" readonly />
         </div>
         <div class="form-row">
-          <label>串流密钥 streamKey</label>
-          <input v-model="form.streamKey" class="input" readonly />
+          <label>推流名称</label>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <input v-model="form.streamKey" class="input" readonly style="flex: 1; min-width: 160px" />
+            <button
+              class="btn btn-primary"
+              type="button"
+              :disabled="copyBusy || !form.streamKey"
+              @click="copyObsStreamKey"
+            >
+              {{ copyBusy ? '复制中…' : '复制 OBS 串流密钥' }}
+            </button>
+          </div>
+          <p class="muted" style="font-size: 12px; margin: 6px 0 0">
+            复制内容形如 <code>movie?pass=xxxxxxxx</code>，粘贴到 OBS「串流密钥」即可。
+          </p>
+          <p v-if="copyHint" class="muted" style="font-size: 12px; margin: 6px 0 0">{{ copyHint }}</p>
         </div>
 
         <div class="form-row">
@@ -248,3 +395,29 @@ function pathLabel(p) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.owner-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.owner-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.owner-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+</style>

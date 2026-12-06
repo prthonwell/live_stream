@@ -1,0 +1,37 @@
+upstream live_api {
+    server 127.0.0.1:8000;
+}
+
+upstream live_hls {
+    server 127.0.0.1:8888;
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+
+    root /var/www/live_stream/frontend/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+        proxy_pass http://live_api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # HLS from MediaMTX
+    location /live/ {
+        proxy_pass http://live_hls;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_set_header Host $host;
+        add_header Access-Control-Allow-Origin *;
+        add_header Cache-Control no-cache;
+    }
+}

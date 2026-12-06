@@ -15,3 +15,7 @@ export function updateUser(id, payload) {
 export function deleteUser(id) {
   return http.delete(`/users/${id}`)
 }
+
+export function regenerateUserPublishKey(id) {
+  return http.post(`/users/${id}/publish-key`)
+}

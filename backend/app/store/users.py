@@ -30,3 +30,13 @@ def find_by_id(user_id: str) -> dict[str, Any] | None:
         if u.get("id") == user_id:
             return u
     return None
+
+
+def find_by_publish_key(publish_key: str) -> dict[str, Any] | None:
+    key = (publish_key or "").strip()
+    if not key:
+        return None
+    for u in list_users():
+        if (u.get("publishKey") or "").strip() == key:
+            return u
+    return None

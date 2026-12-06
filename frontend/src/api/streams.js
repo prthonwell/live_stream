@@ -8,6 +8,10 @@ export function listMediaPaths() {
   return http.get('/streams/media-paths')
 }
 
+export function listRtmpConns() {
+  return http.get('/streams/rtmp-conns')
+}
+
 export function createStream(payload = {}) {
   return http.post('/streams', payload)
 }
@@ -30,4 +34,25 @@ export function playStream(id, playPassword) {
 
 export function refreshPlay(id, playSessionToken) {
   return http.post(`/streams/${id}/play/refresh`, { playSessionToken })
+}
+
+export function heartbeat(id, playSessionToken) {
+  return http.post(`/streams/${id}/heartbeat`, { playSessionToken })
+}
+
+export function listViewers(id) {
+  return http.get(`/streams/${id}/viewers`)
+}
+
+export function listChat(id, playSessionToken, afterId) {
+  return http.get(`/streams/${id}/chat`, {
+    params: {
+      playSessionToken,
+      afterId: afterId || undefined,
+    },
+  })
+}
+
+export function sendChat(id, playSessionToken, text) {
+  return http.post(`/streams/${id}/chat`, { playSessionToken, text })
 }

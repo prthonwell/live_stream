@@ -11,7 +11,8 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/live': {
-        target: 'http://127.0.0.1:8080',
+        // Direct to MediaMTX HLS (serve_local :8080 is optional for packaged runs)
+        target: 'http://127.0.0.1:8888',
         changeOrigin: true,
       },
     },
