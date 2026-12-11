@@ -1,3 +1,5 @@
+"""HLS 播放 URL 的 HMAC 签名与验签。"""
+
 import hashlib
 import hmac
 import time

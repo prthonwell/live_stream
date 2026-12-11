@@ -1,3 +1,4 @@
+// 前端路由与登录/管理员守卫。
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '../stores/user'
 
@@ -23,10 +24,14 @@ const routes = [
     meta: { requiresAuth: true, requiresAdmin: true },
   },
   {
+    path: '/publish',
+    name: 'publish-streams',
+    component: () => import('../views/PublishStreamsView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/admin/media',
-    name: 'admin-media',
-    component: () => import('../views/AdminMediaView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    redirect: '/publish',
   },
   {
     path: '/help',

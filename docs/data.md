@@ -18,10 +18,13 @@
 
 | 逻辑表 | 文件 | 说明 |
 |--------|------|------|
-| users | `users.json` | 用户账号（含角色、允许 IP） |
-| streams | `streams.json` | 视频流 |
+| users | `users.json` | 用户账号（含角色、推流权限等） |
+| live_rooms | `live_rooms.json` | **直播房间**（观看房间配置） |
+| publish_streams | `publish_streams.json` | **推流配置**（OBS 推流记录；「我的推流」页） |
 
 密钥类配置不进上述业务 JSON，由后端环境变量持有 → **backend.md §1**、**§3.7**。
+
+> 历史文件名 `streams.json` 已废弃；启动时若仍存在会迁移为 `live_rooms.json`。
 
 ---
 
@@ -29,7 +32,7 @@
 
 **文件**：`users.json`
 
-无独立角色表 / `admin_ips`；`role` 为用户字段枚举，允许登录的 IP 用 `allowedIps` 挂在用户上。
+无独立角色表；`role` 为用户字段枚举。推流 IP / 密钥只存在 **publish_streams**，用户表仅保留 `canPublish` 权限位。
 
 ```json
 {
@@ -40,31 +43,19 @@
       "username": "admin",
       "passwordHash": "$2b$12$..............................................",
       "role": "admin",
-      "allowedIps": [
-        "203.0.113.10",
-        "198.51.100.0/24"
-      ],
+      "allowedIps": [],
       "displayName": "管理员",
+      "avatar": null,
+      "canPublish": true,
       "enabled": true,
       "createdAt": "2026-11-27T12:00:00+08:00",
       "updatedAt": "2026-11-27T12:00:00+08:00"
-    },
-    {
-      "id": "usr_01JBYYYYYYYYYYYYYYYYYYYY",
-      "username": "alice",
-      "passwordHash": "$2b$12$..............................................",
-      "role": "user",
-      "allowedIps": [],
-      "displayName": "Alice",
-      "enabled": true,
-      "createdAt": "2026-11-27T13:00:00+08:00",
-      "updatedAt": "2026-11-27T13:00:00+08:00"
     }
   ]
 }
 ```
 
-### 字段
+### 字段（核心）
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
@@ -72,40 +63,34 @@
 | `username` | string | 是 | 登录名，全局唯一 |
 | `passwordHash` | string | 是 | 登录密码哈希 |
 | `role` | string | 是 | `admin` \| `user` |
-| `allowedIps` | string[] | 是 | 该用户允许的 IP 或 CIDR；普通用户一般为 `[]` |
+| `allowedIps` | string[] | 是 | 预留；可为 `[]` |
 | `displayName` | string | 否 | 展示名 |
+| `avatar` | string \| null | 否 | 头像相对路径 |
+| `canPublish` | bool | 是 | 是否允许推流 / 建房（admin 恒为 true） |
 | `enabled` | bool | 是 | 是否启用 |
 | `createdAt` | string | 是 | 创建时间 |
 | `updatedAt` | string | 是 | 最后修改时间 |
 
-### 数据约束
-
-- `username` 唯一。
-- `role` 仅允许 `admin` \| `user`。
-- `passwordHash` 必须有值。
-- `allowedIps` 必须存在（可为 `[]`）；元素为 IPv4/IPv6 或 CIDR 字符串。
-
-业务规则（谁可创建、JWT、IP 登录如何启用、搜索）→ **backend.md** / **structure.md**。
-
 ---
 
-## 3. streams（视频流）
+## 3. live_rooms（直播房间）
 
-**文件**：`streams.json`
+**文件**：`live_rooms.json`
+
+业务上的「房间」配置表：名称、房主、播放密码，以及绑定的推流（`publishStreamId`）。  
+推流地址 / streamKey / 密钥只在 **publish_streams**；播放时由后端推导 HLS 前缀 `/live/{streamKey}`。
 
 ```json
 {
   "version": 1,
-  "streams": [
+  "live_rooms": [
     {
       "id": "str_01JBZZZZZZZZZZZZZZZZZZZZ",
       "name": "周五电影",
       "creatorUserId": "usr_01JBXXXXXXXXXXXXXXXXXXXX",
       "creatorName": "管理员",
       "playPasswordHash": "$2b$12$..............................................",
-      "ingestUrl": "rtmp://your-domain.com/live",
-      "streamKey": "movie_room_1",
-      "playPathPrefix": "/live/movie",
+      "publishStreamId": "pub_...",
       "enabled": true,
       "createdAt": "2026-11-27T14:00:00+08:00",
       "updatedAt": "2026-11-27T15:00:00+08:00"
@@ -118,14 +103,12 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `id` | string | 是 | 主键 |
-| `name` | string | 是 | 视频流名称 |
-| `creatorUserId` | string | 是 | 创建者，对应 `users.id` |
-| `creatorName` | string | 是 | 创建者展示名冗余，避免列表联查 |
-| `playPasswordHash` | string | 是 | 流播放密码哈希；记录上必须始终有值 |
-| `ingestUrl` | string \| null | 否 | 推流服务器地址 |
-| `streamKey` | string \| null | 否 | 推流串流密钥 / 流名 |
-| `playPathPrefix` | string \| null | 否 | HLS 目录前缀，如 `/live/movie`；入口文件为 `{prefix}/index.m3u8` |
+| `id` | string | 是 | 房间主键 |
+| `name` | string | 是 | 房间名称 |
+| `creatorUserId` | string | 是 | 房主，对应 `users.id` |
+| `creatorName` | string | 是 | 房主展示名冗余 |
+| `playPasswordHash` | string | 是 | 进房播放密码哈希 |
+| `publishStreamId` | string \| null | 否 | 绑定的 `publish_streams.id`；未绑定则不可播 |
 | `enabled` | bool | 是 | 是否启用 |
 | `createdAt` | string | 是 | 创建时间 |
 | `updatedAt` | string | 是 | 最后修改时间 |
@@ -133,16 +116,45 @@
 ### 数据约束
 
 - `playPasswordHash` 不允许空或缺失。
-- `creatorUserId` 应指向已存在用户（软约束，由后端写入时保证）。
+- `creatorUserId` 应指向已存在用户；可推流用户通常每人最多一个房间（业务约束）。
+- 不再在房间表存 `ingestUrl` / `streamKey` / `playPathPrefix`。
 
-创建时默认填什么、接口返回哪些字段 → **backend.md**（创建默认值、字段可见性）。
+HTTP 接口路径目前仍为 `/api/streams/*`（历史命名）；存储层已统一为 `live_rooms`。
 
 ---
 
-## 4. 关系示意
+## 4. publish_streams（推流）
+
+**文件**：`publish_streams.json`
+
+每位可推流用户可维护自己的推流记录；管理员可管理全部。页面入口：**我的推流**（`/publish`）。
+
+字段与状态机详见 **upgrade1.1.md**。摘要：
+
+| 字段 | 说明 |
+|------|------|
+| `publishIp` | 允许推流的客户端 IP |
+| `streamKey` | OBS 推流路径名（如 `movie`） |
+| `mtxPath` | MediaMTX path（当前与 streamKey 相同） |
+| `mtxConnId` | 当前 RTMP 连接 UUID；断线清空 |
+| `publishKey` | 32 位鉴权密钥；OBS：`{streamKey}?pass={publishKey}` |
+| `resolution` | `1080p60` \| `1440p30` |
+| `bitrateKbps` | `4000` \| `6000` \| `8000` |
+| `ingestUrl` | 推送地址，如 `rtmp://host:1935/live` |
+| `ownerUserId` / `ownerName` | 所属人 |
+| `status` | `init` \| `testing` \| `activated` \| `rejected` \| `disabled` |
+| `info` | 状态说明（含操作人/系统原因） |
+
+房间仅可绑定 `status=activated` 的推流。MediaMTX auth 通过后入抽检队列（双 worker）。
+
+---
+
+## 5. 关系示意
 
 ```
-users 1 ──< streams.creatorUserId
+users 1 ──< live_rooms.creatorUserId
+users 1 ──< publish_streams.ownerUserId
+live_rooms.publishStreamId ──> publish_streams.id
 ```
 
-无多对多、无角色表、无评论/弹幕表。
+无多对多、无角色表。在线观看 / 聊天为内存结构，不落盘。

@@ -1,4 +1,5 @@
 <script setup>
+// 登录页。
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { login } from '../api/auth'

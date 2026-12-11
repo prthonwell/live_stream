@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "publish_streams": [
+    {
+      "id": "pub_admin_seed_movie_000001",
+      "name": "本机电影推流",
+      "publishIp": "127.0.0.1",
+      "streamKey": "movie",
+      "mtxPath": "movie",
+      "mtxConnId": null,
+      "publishKey": "9ffcfffd4c2ed6037e3db7168ee82b3f",
+      "resolution": "1080p60",
+      "bitrateKbps": 6000,
+      "ingestUrl": "rtmp://127.0.0.1:1935/live",
+      "ownerUserId": "usr_admin_seed00000000000001",
+      "ownerName": "管理员T",
+      "status": "activated",
+      "info": "种子数据：本地联调默认已激活",
+      "createdAt": "2026-12-07T17:00:00+08:00",
+      "updatedAt": "2026-12-08T11:20:00+08:00"
+    }
+  ]
+}

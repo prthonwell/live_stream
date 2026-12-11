@@ -1,3 +1,5 @@
+"""中国时区时间工具：now_iso / from_unix。"""
+
 from datetime import datetime, timezone, timedelta
 
 TZ_CN = timezone(timedelta(hours=8))

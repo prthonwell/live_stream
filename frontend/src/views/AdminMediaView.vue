@@ -1,7 +1,8 @@
 <script setup>
+// （遗留）MediaMTX 路径/连接查看；路由已重定向到我的推流。
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AppTopBar from '../components/AppTopBar.vue'
-import { listMediaPaths, listRtmpConns } from '../api/streams'
+import { kickMediaPath, kickRtmpConn, listMediaPaths, listRtmpConns } from '../api/streams'
 
 const REFRESH_MS = 3000
 
@@ -9,6 +10,8 @@ const paths = ref([])
 const conns = ref([])
 const error = ref('')
 const loading = ref(false)
+const kickingId = ref('')
+const kickingPath = ref('')
 const autoRefresh = ref(true)
 let timer = null
 
@@ -66,6 +69,42 @@ function pathState(p) {
   if (p.online) return '在线'
   return '空闲'
 }
+
+function connLabel(c) {
+  const path = c.path || '未绑定'
+  const ip = c.remoteIp || c.remoteAddr || '-'
+  return `${stateLabel(c.state)} · ${path} · ${ip}`
+}
+
+async function onKick(c) {
+  if (!c?.id) return
+  if (!confirm(`确定断开该 RTMP 连接？\n${connLabel(c)}`)) return
+  kickingId.value = c.id
+  error.value = ''
+  try {
+    await kickRtmpConn(c.id)
+    await load()
+  } catch (e) {
+    error.value = e.message || '断开失败'
+  } finally {
+    kickingId.value = ''
+  }
+}
+
+async function onKickPath(p) {
+  if (!p?.name) return
+  if (!confirm(`确定断开路径「${p.name}」当前推流？`)) return
+  kickingPath.value = p.name
+  error.value = ''
+  try {
+    await kickMediaPath(p.name)
+    await load()
+  } catch (e) {
+    error.value = e.message || '断开失败'
+  } finally {
+    kickingPath.value = ''
+  }
+}
 </script>
 
 <template>
@@ -85,7 +124,7 @@ function pathState(p) {
         </div>
       </div>
       <p class="muted" style="margin-top: -8px; margin-bottom: 16px">
-        查看 MediaMTX 当前路径与 RTMP 连接。OBS 连上但鉴权失败时，常出现「空闲」且路径为空。
+        查看 MediaMTX 当前路径与 RTMP 连接。可主动断开推流连接。OBS 鉴权失败时，常出现「空闲」且路径为空。
       </p>
       <p v-if="error" class="error">{{ error }}</p>
 
@@ -103,6 +142,7 @@ function pathState(p) {
                 <th>轨道</th>
                 <th>推流 IP</th>
                 <th>就绪时间</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -113,6 +153,17 @@ function pathState(p) {
                 <td class="muted">{{ (p.tracks || []).join('+') || '-' }}</td>
                 <td class="muted mono">{{ p.publisherIp || '-' }}</td>
                 <td class="muted">{{ p.readyTime || '-' }}</td>
+                <td>
+                  <button
+                    class="btn btn-ghost kick-btn"
+                    type="button"
+                    :disabled="!p.publisherIp || kickingPath === p.name"
+                    :title="p.publisherIp ? '断开该路径推流' : '当前无推流'"
+                    @click="onKickPath(p)"
+                  >
+                    {{ kickingPath === p.name ? '断开中…' : '断开推流' }}
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -134,6 +185,7 @@ function pathState(p) {
                 <th>接收</th>
                 <th>发送</th>
                 <th>建立时间</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -144,6 +196,16 @@ function pathState(p) {
                 <td class="muted">{{ formatBytes(c.bytesReceived) }}</td>
                 <td class="muted">{{ formatBytes(c.bytesSent) }}</td>
                 <td class="muted">{{ c.created || '-' }}</td>
+                <td>
+                  <button
+                    class="btn btn-ghost kick-btn"
+                    type="button"
+                    :disabled="!c.id || kickingId === c.id"
+                    @click="onKick(c)"
+                  >
+                    {{ kickingId === c.id ? '断开中…' : '断开' }}
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -189,5 +251,11 @@ function pathState(p) {
 .empty {
   padding: 12px 16px 16px;
   margin: 0;
+}
+
+.kick-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
 }
 </style>

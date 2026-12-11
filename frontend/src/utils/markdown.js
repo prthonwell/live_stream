@@ -1,3 +1,4 @@
+// Markdown 渲染与 XSS 净化（使用文档）。
 import MarkdownIt from 'markdown-it'
 import DOMPurify from 'dompurify'
 

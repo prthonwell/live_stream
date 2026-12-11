@@ -1,7 +1,8 @@
 <script setup>
+// 管理员用户管理页。
 import { onMounted, ref, watch } from 'vue'
 import AppTopBar from '../components/AppTopBar.vue'
-import { createUser, deleteUser, listUsers, regenerateUserPublishKey, updateUser } from '../api/users'
+import { createUser, deleteUser, listUsers, updateUser } from '../api/users'
 
 const q = ref('')
 const users = ref([])
@@ -19,7 +20,6 @@ const form = ref({
   role: 'user',
   allowedIpsText: '',
   canPublish: false,
-  publishIpsText: '',
   enabled: true,
 })
 
@@ -52,7 +52,6 @@ function openCreate() {
     role: 'user',
     allowedIpsText: '',
     canPublish: false,
-    publishIpsText: '',
     enabled: true,
   }
   showForm.value = true
@@ -67,7 +66,6 @@ function openEdit(u) {
     role: u.role,
     allowedIpsText: (u.allowedIps || []).join(', '),
     canPublish: !!u.canPublish,
-    publishIpsText: (u.publishIps || [])[0] || '',
     enabled: u.enabled,
   }
   showForm.value = true
@@ -80,27 +78,17 @@ function parseIps(text) {
     .filter(Boolean)
 }
 
-function parsePublishIp(text) {
-  const ips = parseIps(text)
-  if (ips.length > 1) {
-    throw new Error('推流 IP 只能填写一个')
-  }
-  return ips
-}
-
 async function save() {
   saving.value = true
   error.value = ''
   try {
     const allowedIps = parseIps(form.value.allowedIpsText)
-    const publishIps = parsePublishIp(form.value.publishIpsText)
     if (editingId.value) {
       const payload = {
         displayName: form.value.displayName,
         role: form.value.role,
         allowedIps,
         canPublish: form.value.role === 'admin' ? true : form.value.canPublish,
-        publishIps,
         enabled: form.value.enabled,
       }
       if (form.value.password) payload.password = form.value.password
@@ -113,7 +101,6 @@ async function save() {
         role: form.value.role,
         allowedIps,
         canPublish: form.value.role === 'admin' ? true : form.value.canPublish,
-        publishIps,
         enabled: form.value.enabled,
       })
     }
@@ -130,20 +117,6 @@ async function remove(u) {
   if (!confirm(`删除用户 ${u.username}？`)) return
   try {
     await deleteUser(u.id)
-    await load()
-  } catch (e) {
-    error.value = e.message
-  }
-}
-
-async function genKey(u) {
-  if (!u.canPublish) {
-    error.value = '请先允许推流'
-    return
-  }
-  if (!confirm(`为 ${u.username} 生成新推流密钥？旧密钥将失效。`)) return
-  try {
-    await regenerateUserPublishKey(u.id)
     await load()
   } catch (e) {
     error.value = e.message
@@ -173,8 +146,6 @@ async function genKey(u) {
                 <th>展示名</th>
                 <th>角色</th>
                 <th>推流</th>
-                <th>推流 IP</th>
-                <th>推流密钥</th>
                 <th>状态</th>
                 <th>操作</th>
               </tr>
@@ -192,19 +163,9 @@ async function genKey(u) {
                 <td>{{ u.displayName }}</td>
                 <td>{{ u.role }}</td>
                 <td>{{ u.canPublish ? '允许' : '否' }}</td>
-                <td class="muted">{{ (u.publishIps || []).join(', ') || '-' }}</td>
-                <td class="muted key-cell">{{ u.publishKey || '-' }}</td>
                 <td>{{ u.enabled ? '启用' : '禁用' }}</td>
                 <td>
                   <button class="btn btn-ghost" type="button" @click="openEdit(u)">编辑</button>
-                  <button
-                    v-if="u.canPublish"
-                    class="btn btn-ghost"
-                    type="button"
-                    @click="genKey(u)"
-                  >
-                    生成密钥
-                  </button>
                   <button class="btn" type="button" @click="remove(u)">删除</button>
                 </td>
               </tr>
@@ -246,15 +207,9 @@ async function genKey(u) {
             <input v-model="form.canPublish" type="checkbox" :disabled="form.role === 'admin'" />
             允许推流 / 创建房间
           </label>
-        </div>
-        <div class="form-row">
-          <label>公网推流 IP（仅一个）</label>
-          <input
-            v-model="form.publishIpsText"
-            class="input"
-            placeholder="203.0.113.10"
-            :disabled="form.role !== 'admin' && !form.canPublish"
-          />
+          <p class="muted" style="font-size: 12px; margin: 6px 0 0">
+            推流 IP / 密钥在「我的推流」里配置，不在用户表重复。
+          </p>
         </div>
         <div class="form-row">
           <label><input v-model="form.enabled" type="checkbox" /> 启用</label>
@@ -277,14 +232,5 @@ async function genKey(u) {
   vertical-align: middle;
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.key-cell {
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
 }
 </style>

@@ -1,3 +1,4 @@
+// 用户管理 API 客户端。
 import http from '../utils/http'
 
 export function listUsers(q = '') {
@@ -14,8 +15,4 @@ export function updateUser(id, payload) {
 
 export function deleteUser(id) {
   return http.delete(`/users/${id}`)
-}
-
-export function regenerateUserPublishKey(id) {
-  return http.post(`/users/${id}/publish-key`)
 }

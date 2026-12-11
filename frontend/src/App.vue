@@ -1,4 +1,5 @@
 <script setup>
+// 根布局：背景与 router-view。
 import ScrollingBackdrop from './components/ScrollingBackdrop.vue'
 </script>
 

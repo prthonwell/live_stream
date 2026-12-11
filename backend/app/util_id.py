@@ -1,3 +1,5 @@
+"""生成带前缀的唯一 ID（uuid）。"""
+
 import uuid
 
 

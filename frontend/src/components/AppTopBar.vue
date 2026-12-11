@@ -1,8 +1,9 @@
 <script setup>
+// 顶栏导航、资料编辑与登出。
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
-import { logout as apiLogout, regeneratePublishKey, updateMe } from '../api/auth'
+import { logout as apiLogout, updateMe } from '../api/auth'
 
 const MAX_AVATAR_BYTES = 1 * 1024 * 1024
 
@@ -20,7 +21,6 @@ const showBack = computed(() => route.name === 'stream-play')
 const showProfile = ref(false)
 const menuOpen = ref(false)
 const saving = ref(false)
-const keyBusy = ref(false)
 const profileError = ref('')
 const avatarInput = ref(null)
 const avatarFile = ref(null)
@@ -29,13 +29,11 @@ const profileForm = ref({
   username: '',
   displayName: '',
   password: '',
-  publishIpsText: '',
 })
 
 const avatarSrc = computed(
   () => user.user?.avatarUrl || '/api/avatars/default.svg',
 )
-const publishKey = computed(() => user.user?.publishKey || '')
 
 function toggleMenu() {
   menuOpen.value = !menuOpen.value
@@ -59,31 +57,11 @@ function openProfile() {
     username: user.user?.username || '',
     displayName: user.user?.displayName || '',
     password: '',
-    publishIpsText: (user.user?.publishIps || [])[0] || '',
   }
   avatarFile.value = null
   avatarPreview.value = ''
   profileError.value = ''
   showProfile.value = true
-}
-
-async function onGeneratePublishKey() {
-  if (!confirm('生成新推流密钥后，旧密钥立即失效。继续？')) return
-  keyBusy.value = true
-  profileError.value = ''
-  try {
-    const res = await regeneratePublishKey()
-    user.setSession(user.accessToken, res.data)
-  } catch (e) {
-    profileError.value = e.message || '生成失败'
-  } finally {
-    keyBusy.value = false
-  }
-}
-
-function fillLocalPublishIp() {
-  profileForm.value.publishIpsText = '127.0.0.1'
-  profileError.value = ''
 }
 
 function onAvatarPick(e) {
@@ -124,18 +102,6 @@ async function saveProfile() {
     fd.append('displayName', profileForm.value.displayName)
     if (profileForm.value.password) {
       fd.append('password', profileForm.value.password)
-    }
-    if (user.canPublish) {
-      const ipParts = profileForm.value.publishIpsText
-        .split(/[\s,]+/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-      if (ipParts.length > 1) {
-        profileError.value = '推流 IP 只能填写一个'
-        saving.value = false
-        return
-      }
-      fd.append('publishIps', ipParts[0] || '')
     }
     if (avatarFile.value) {
       fd.append('avatar', avatarFile.value)
@@ -191,12 +157,11 @@ async function onLogout() {
           房间
         </router-link>
         <router-link
-          v-if="user.isAdmin"
           class="nav-link"
-          :class="{ active: route.name === 'admin-media' }"
-          to="/admin/media"
+          :class="{ active: route.name === 'publish-streams' }"
+          to="/publish"
         >
-          连接流
+          我的推流
         </router-link>
         <router-link
           class="nav-link"
@@ -276,34 +241,9 @@ async function onLogout() {
             autocomplete="new-password"
           />
         </div>
-        <div v-if="user.canPublish" class="form-row">
-          <label>推流 IP（仅一个）</label>
-          <div class="key-row">
-            <input
-              v-model="profileForm.publishIpsText"
-              class="input"
-              placeholder="例如 203.0.113.10 或 127.0.0.1"
-            />
-            <button class="btn btn-ghost" type="button" title="推到本机 MediaMTX 时使用" @click="fillLocalPublishIp">
-              一键填本机
-            </button>
-          </div>
-          <p class="muted" style="margin: 6px 0 0; font-size: 12px">
-            推到本机点「一键填本机」（127.0.0.1）；推到远端服务器则填这台电脑的公网出口 IP。
-          </p>
-        </div>
-        <div v-if="user.canPublish" class="form-row">
-          <label>推流密钥</label>
-          <div class="key-row">
-            <input class="input" :value="publishKey || '尚未生成'" readonly />
-            <button class="btn" type="button" :disabled="keyBusy" @click="onGeneratePublishKey">
-              {{ keyBusy ? '生成中…' : publishKey ? '重新生成' : '生成' }}
-            </button>
-          </div>
-          <p class="muted" style="margin: 6px 0 0; font-size: 12px">
-            一般不用单独复制密钥。绑定推流名称后，到房间配置里一键复制 OBS 串流密钥即可。重新生成会使旧密钥立刻失效。
-          </p>
-        </div>
+        <p v-if="user.canPublish" class="muted" style="font-size: 12px; margin: 0 0 12px">
+          推流 IP / 密钥请到「我的推流」管理。
+        </p>
         <p v-if="profileError" class="error">{{ profileError }}</p>
         <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px">
           <button class="btn btn-ghost" type="button" @click="showProfile = false">取消</button>

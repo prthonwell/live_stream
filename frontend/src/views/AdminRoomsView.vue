@@ -1,37 +1,24 @@
 <script setup>
+// 管理员房间列表与绑定推流配置。
 import { onMounted, ref, watch } from 'vue'
 import AppTopBar from '../components/AppTopBar.vue'
-import {
-  deleteStream,
-  getStream,
-  listMediaPaths,
-  listStreams,
-  updateStream,
-} from '../api/streams'
-import { regeneratePublishKey } from '../api/auth'
-import { useUserStore } from '../stores/user'
+import { deleteStream, getStream, listStreams, updateStream } from '../api/streams'
+import { listPublishStreams } from '../api/publishStreams'
 
-const user = useUserStore()
 const q = ref('')
 const rooms = ref([])
 const error = ref('')
 const loading = ref(false)
 const showConfig = ref(false)
 const saving = ref(false)
-const mediaPaths = ref([])
-const mediaLoading = ref(false)
-const mediaError = ref('')
-const selectedPath = ref('')
-const copyBusy = ref(false)
-const copyHint = ref('')
+const publishOptions = ref([])
+const publishLoading = ref(false)
 let timer = null
 
 const form = ref({
   id: '',
   name: '',
-  ingestUrl: '',
-  streamKey: '',
-  playPathPrefix: '',
+  publishStreamId: '',
   playPassword: '',
   enabled: true,
 })
@@ -56,59 +43,22 @@ watch(q, () => {
 
 onMounted(load)
 
-async function loadMediaPaths() {
-  mediaLoading.value = true
-  mediaError.value = ''
+async function loadPublishOptions() {
+  publishLoading.value = true
   try {
-    const res = await listMediaPaths()
-    mediaPaths.value = res.data || []
+    const res = await listPublishStreams('', 'activated')
+    publishOptions.value = res.data || []
   } catch (e) {
-    mediaPaths.value = []
-    mediaError.value = e.message || '无法获取 MediaMTX 流列表'
+    publishOptions.value = []
+    error.value = e.message || '无法加载推流列表'
   } finally {
-    mediaLoading.value = false
+    publishLoading.value = false
   }
 }
 
-function applySelectedPath() {
-  const item = mediaPaths.value.find((p) => p.name === selectedPath.value)
-  if (!item) return
-  form.value.playPathPrefix = item.playPathPrefix || ''
-  form.value.streamKey = item.streamKey || ''
-  form.value.ingestUrl = item.ingestUrl || form.value.ingestUrl
-  copyHint.value = ''
-}
-
-async function ensurePublishKey() {
-  let key = user.user?.publishKey || ''
-  if (key) return key
-  const res = await regeneratePublishKey()
-  user.setSession(user.accessToken, res.data)
-  return res.data?.publishKey || ''
-}
-
-async function copyObsStreamKey() {
-  copyHint.value = ''
-  const name = (form.value.streamKey || '').trim()
-  if (!name) {
-    copyHint.value = '请先填写或选择推流名称'
-    return
-  }
-  copyBusy.value = true
-  try {
-    const key = await ensurePublishKey()
-    if (!key) {
-      copyHint.value = '没有推流密钥'
-      return
-    }
-    const text = `${name}?pass=${key}`
-    await navigator.clipboard.writeText(text)
-    copyHint.value = `已复制：${text}（使用当前登录账号的推流密钥）`
-  } catch (e) {
-    copyHint.value = e.message || '复制失败'
-  } finally {
-    copyBusy.value = false
-  }
+function selectedPublishLabel(p) {
+  const state = p.enabled === false ? '停用' : '可用'
+  return `${p.name} · ${p.streamKey} · ${p.ownerName || '-'} · ${state}`
 }
 
 async function openConfig(id) {
@@ -118,15 +68,12 @@ async function openConfig(id) {
     form.value = {
       id: s.id,
       name: s.name || '',
-      ingestUrl: s.ingestUrl || '',
-      streamKey: s.streamKey || '',
-      playPathPrefix: s.playPathPrefix || '',
+      publishStreamId: s.publishStreamId || '',
       playPassword: '',
       enabled: !!s.enabled,
     }
-    selectedPath.value = (s.playPathPrefix || '').replace(/^\//, '')
     showConfig.value = true
-    await loadMediaPaths()
+    await loadPublishOptions()
   } catch (e) {
     error.value = e.message
   }
@@ -138,9 +85,7 @@ async function saveConfig() {
   try {
     const payload = {
       name: form.value.name,
-      ingestUrl: form.value.ingestUrl || null,
-      streamKey: form.value.streamKey || null,
-      playPathPrefix: form.value.playPathPrefix || null,
+      publishStreamId: form.value.publishStreamId || '',
       enabled: form.value.enabled,
     }
     if (form.value.playPassword) {
@@ -176,14 +121,6 @@ async function toggleEnabled(s) {
   }
 }
 
-function pathLabel(p) {
-  const size = p.width && p.height ? `${p.width}×${p.height}` : ''
-  const state = p.ready ? '推流中' : p.online ? '在线' : '空闲'
-  const tracks = (p.tracks || []).join('+')
-  const ip = p.publisherIp ? `IP ${p.publisherIp}` : ''
-  return [p.name, state, size, tracks, ip].filter(Boolean).join(' · ')
-}
-
 function ownerAvatar(s) {
   return s?.creatorAvatarUrl || '/api/avatars/default.svg'
 }
@@ -210,8 +147,8 @@ function ownerAvatar(s) {
               <tr>
                 <th>房间</th>
                 <th>房主</th>
-                <th>绑定路径</th>
-                <th>推流名称</th>
+                <th>绑定推流</th>
+                <th>播放路径</th>
                 <th>在线</th>
                 <th>状态</th>
                 <th>更新时间</th>
@@ -230,8 +167,8 @@ function ownerAvatar(s) {
                     <span>{{ s.creatorName || '-' }}</span>
                   </div>
                 </td>
+                <td class="muted">{{ s.publishStreamName || s.streamKey || '-' }}</td>
                 <td class="muted mono">{{ s.playPathPrefix || '-' }}</td>
-                <td class="muted mono">{{ s.streamKey || '-' }}</td>
                 <td>{{ s.viewerCount ?? 0 }}</td>
                 <td>{{ s.enabled ? '启用' : '禁用' }}</td>
                 <td class="muted">{{ s.updatedAt || '-' }}</td>
@@ -252,55 +189,30 @@ function ownerAvatar(s) {
     <div v-if="showConfig" class="dialog-mask" @click.self="showConfig = false">
       <div class="dialog">
         <h3>配置房间</h3>
-        <p class="muted" style="font-size: 13px">管理员可改任意房间。播放密码留空表示不修改。</p>
+        <p class="muted" style="font-size: 13px">绑定推流表记录；播放密码留空表示不修改。</p>
         <div class="form-row">
           <label>名称</label>
           <input v-model="form.name" class="input" />
         </div>
         <div class="form-row">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px">
-            <label style="margin: 0">选择已接入流</label>
+            <label style="margin: 0">绑定推流</label>
             <button
               class="btn btn-ghost"
               type="button"
               style="min-height: 36px; padding: 6px 12px"
-              :disabled="mediaLoading"
-              @click="loadMediaPaths"
+              :disabled="publishLoading"
+              @click="loadPublishOptions"
             >
-              {{ mediaLoading ? '刷新中…' : '刷新列表' }}
+              {{ publishLoading ? '刷新中…' : '刷新' }}
             </button>
           </div>
-          <select v-model="selectedPath" class="input" @change="applySelectedPath">
-            <option value="">请选择 MediaMTX 路径</option>
-            <option v-for="p in mediaPaths" :key="p.name" :value="p.name">{{ pathLabel(p) }}</option>
+          <select v-model="form.publishStreamId" class="input">
+            <option value="">不绑定</option>
+            <option v-for="p in publishOptions" :key="p.id" :value="p.id">
+              {{ selectedPublishLabel(p) }}
+            </option>
           </select>
-          <p v-if="mediaError" class="error" style="margin-top: 6px">{{ mediaError }}</p>
-        </div>
-        <div class="form-row">
-          <label>播放路径 playPathPrefix</label>
-          <input v-model="form.playPathPrefix" class="input" />
-        </div>
-        <div class="form-row">
-          <label>推流服务器 ingestUrl</label>
-          <input v-model="form.ingestUrl" class="input" />
-        </div>
-        <div class="form-row">
-          <label>推流名称</label>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap">
-            <input v-model="form.streamKey" class="input" style="flex: 1; min-width: 160px" />
-            <button
-              class="btn btn-primary"
-              type="button"
-              :disabled="copyBusy || !form.streamKey"
-              @click="copyObsStreamKey"
-            >
-              {{ copyBusy ? '复制中…' : '复制 OBS 串流密钥' }}
-            </button>
-          </div>
-          <p class="muted" style="font-size: 12px; margin: 6px 0 0">
-            复制内容形如 <code>movie?pass=xxxxxxxx</code>。管理员页使用<strong>当前登录账号</strong>的推流密钥。
-          </p>
-          <p v-if="copyHint" class="muted" style="font-size: 12px; margin: 6px 0 0">{{ copyHint }}</p>
         </div>
         <div class="form-row">
           <label>播放密码（可选，不改请留空）</label>

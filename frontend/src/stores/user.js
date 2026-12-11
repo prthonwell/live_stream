@@ -1,3 +1,4 @@
+// Pinia 用户会话：token、角色与 canPublish。
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 

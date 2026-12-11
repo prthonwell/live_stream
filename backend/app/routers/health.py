@@ -1,3 +1,5 @@
+"""健康检查接口。"""
+
 from fastapi import APIRouter
 
 from app.errors import ok

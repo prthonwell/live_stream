@@ -1,4 +1,5 @@
 <script setup>
+// 视频流广场：进房与房间配置。
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppTopBar from '../components/AppTopBar.vue'
@@ -6,12 +7,11 @@ import {
   createStream,
   deleteStream,
   getStream,
-  listMediaPaths,
   listStreams,
   playStream,
   updateStream,
 } from '../api/streams'
-import { regeneratePublishKey } from '../api/auth'
+import { listPublishStreams } from '../api/publishStreams'
 import { useUserStore } from '../stores/user'
 
 const user = useUserStore()
@@ -24,12 +24,8 @@ let timer = null
 
 const showConfig = ref(false)
 const saving = ref(false)
-const mediaPaths = ref([])
-const mediaLoading = ref(false)
-const mediaError = ref('')
-const selectedPath = ref('')
-const copyBusy = ref(false)
-const copyHint = ref('')
+const publishOptions = ref([])
+const publishLoading = ref(false)
 
 const showJoin = ref(false)
 const joining = ref(false)
@@ -40,9 +36,7 @@ const joinTarget = ref(null)
 const form = ref({
   id: '',
   name: '',
-  ingestUrl: '',
-  streamKey: '',
-  playPathPrefix: '',
+  publishStreamId: '',
   playPassword: '',
   enabled: true,
 })
@@ -116,62 +110,21 @@ async function onCreate() {
   }
 }
 
-async function loadMediaPaths() {
-  mediaLoading.value = true
-  mediaError.value = ''
+async function loadPublishOptions() {
+  publishLoading.value = true
   try {
-    const res = await listMediaPaths()
-    mediaPaths.value = res.data || []
+    const res = await listPublishStreams('', 'activated')
+    publishOptions.value = res.data || []
   } catch (e) {
-    mediaPaths.value = []
-    mediaError.value = e.message || '无法获取 MediaMTX 流列表'
+    publishOptions.value = []
+    error.value = e.message || '无法加载推流列表'
   } finally {
-    mediaLoading.value = false
+    publishLoading.value = false
   }
 }
 
-function applySelectedPath() {
-  const item = mediaPaths.value.find((p) => p.name === selectedPath.value)
-  if (!item) return
-  form.value.playPathPrefix = item.playPathPrefix || ''
-  form.value.streamKey = item.streamKey || ''
-  form.value.ingestUrl = item.ingestUrl || form.value.ingestUrl
-  if (!form.value.name || form.value.name === '未命名直播') {
-    form.value.name = item.streamKey || item.name || form.value.name
-  }
-  copyHint.value = ''
-}
-
-async function ensurePublishKey() {
-  let key = user.user?.publishKey || ''
-  if (key) return key
-  const res = await regeneratePublishKey()
-  user.setSession(user.accessToken, res.data)
-  return res.data?.publishKey || ''
-}
-
-async function copyObsStreamKey() {
-  copyHint.value = ''
-  const name = (form.value.streamKey || '').trim()
-  if (!name) {
-    copyHint.value = '请先选择已接入流，得到推流名称'
-    return
-  }
-  copyBusy.value = true
-  try {
-    const key = await ensurePublishKey()
-    if (!key) {
-      copyHint.value = '没有推流密钥，请先在资料里生成'
-      return
-    }
-    const text = `${name}?pass=${key}`
-    await navigator.clipboard.writeText(text)
-    copyHint.value = `已复制：${text}`
-  } catch (e) {
-    copyHint.value = e.message || '复制失败'
-  } finally {
-    copyBusy.value = false
-  }
+function selectedPublishLabel(p) {
+  return `${p.name} · ${p.streamKey} · ${p.publishIp}`
 }
 
 async function openConfig(id) {
@@ -181,21 +134,12 @@ async function openConfig(id) {
     form.value = {
       id: s.id,
       name: s.name || '',
-      ingestUrl: s.ingestUrl || '',
-      streamKey: s.streamKey || '',
-      playPathPrefix: s.playPathPrefix || '',
+      publishStreamId: s.publishStreamId || '',
       playPassword: '',
       enabled: !!s.enabled,
     }
-    selectedPath.value = (s.playPathPrefix || '').replace(/^\//, '')
     showConfig.value = true
-    await loadMediaPaths()
-    if (selectedPath.value && mediaPaths.value.some((p) => p.name === selectedPath.value)) {
-      // keep current selection
-    } else if (mediaPaths.value.length === 1 && !form.value.playPathPrefix) {
-      selectedPath.value = mediaPaths.value[0].name
-      applySelectedPath()
-    }
+    await loadPublishOptions()
   } catch (e) {
     error.value = e.message
   }
@@ -207,9 +151,7 @@ async function saveConfig() {
   try {
     const payload = {
       name: form.value.name,
-      ingestUrl: form.value.ingestUrl || null,
-      streamKey: form.value.streamKey || null,
-      playPathPrefix: form.value.playPathPrefix || null,
+      publishStreamId: form.value.publishStreamId || '',
       enabled: form.value.enabled,
     }
     if (form.value.playPassword) {
@@ -234,14 +176,6 @@ async function onDelete() {
   } catch (e) {
     error.value = e.message
   }
-}
-
-function pathLabel(p) {
-  const size = p.width && p.height ? `${p.width}×${p.height}` : ''
-  const state = p.ready ? '推流中' : p.online ? '在线' : '空闲'
-  const tracks = (p.tracks || []).join('+')
-  const ip = p.publisherIp ? `IP ${p.publisherIp}` : ''
-  return [p.name, state, size, tracks, ip].filter(Boolean).join(' · ')
 }
 
 function ownerName(s) {
@@ -324,9 +258,9 @@ function ownerAvatar(s) {
 
     <div v-if="showConfig" class="dialog-mask" @click.self="showConfig = false">
       <div class="dialog">
-        <h3>配置视频流</h3>
+        <h3>配置房间</h3>
         <p class="muted" style="font-size: 13px">
-          选择你正在推送的流。OBS 里填 <code>推流名称?pass=推流密钥</code>。播放密码留空表示不修改。
+          绑定「我的推流」里的一条记录；播放路径自动为 <code>/live/{streamKey}</code>。OBS 密钥请在推流页复制。
         </p>
 
         <div class="form-row">
@@ -336,47 +270,26 @@ function ownerAvatar(s) {
 
         <div class="form-row">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px">
-            <label style="margin: 0">选择已接入流</label>
-            <button class="btn btn-ghost" type="button" style="min-height: 36px; padding: 6px 12px" :disabled="mediaLoading" @click="loadMediaPaths">
-              {{ mediaLoading ? '刷新中…' : '刷新列表' }}
-            </button>
-          </div>
-          <select v-model="selectedPath" class="input" @change="applySelectedPath">
-            <option value="">请选择 MediaMTX 路径</option>
-            <option v-for="p in mediaPaths" :key="p.name" :value="p.name">{{ pathLabel(p) }}</option>
-          </select>
-          <p v-if="mediaError" class="error" style="margin-top: 6px">{{ mediaError }}</p>
-          <p v-else-if="!mediaLoading && !mediaPaths.length" class="muted" style="font-size: 12px; margin: 6px 0 0">
-            暂无路径。请先用 OBS 推流到 MediaMTX，再点刷新。
-          </p>
-        </div>
-
-        <div class="form-row">
-          <label>播放路径 playPathPrefix</label>
-          <input v-model="form.playPathPrefix" class="input" readonly />
-          <p class="muted" style="font-size: 12px; margin: 6px 0 0">自动填充；播放入口为该前缀下的 index.m3u8</p>
-        </div>
-        <div class="form-row">
-          <label>推流服务器 ingestUrl</label>
-          <input v-model="form.ingestUrl" class="input" readonly />
-        </div>
-        <div class="form-row">
-          <label>推流名称</label>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap">
-            <input v-model="form.streamKey" class="input" readonly style="flex: 1; min-width: 160px" />
+            <label style="margin: 0">绑定推流</label>
             <button
-              class="btn btn-primary"
+              class="btn btn-ghost"
               type="button"
-              :disabled="copyBusy || !form.streamKey"
-              @click="copyObsStreamKey"
+              style="min-height: 36px; padding: 6px 12px"
+              :disabled="publishLoading"
+              @click="loadPublishOptions"
             >
-              {{ copyBusy ? '复制中…' : '复制 OBS 串流密钥' }}
+              {{ publishLoading ? '刷新中…' : '刷新' }}
             </button>
           </div>
-          <p class="muted" style="font-size: 12px; margin: 6px 0 0">
-            复制内容形如 <code>movie?pass=xxxxxxxx</code>，粘贴到 OBS「串流密钥」即可。
+          <select v-model="form.publishStreamId" class="input">
+            <option value="">不绑定</option>
+            <option v-for="p in publishOptions" :key="p.id" :value="p.id">
+              {{ selectedPublishLabel(p) }}
+            </option>
+          </select>
+          <p v-if="!publishLoading && !publishOptions.length" class="muted" style="font-size: 12px; margin: 6px 0 0">
+            暂无已激活推流。请到「我的推流」新建并用 OBS 推流通过抽检（activated）。
           </p>
-          <p v-if="copyHint" class="muted" style="font-size: 12px; margin: 6px 0 0">{{ copyHint }}</p>
         </div>
 
         <div class="form-row">

@@ -14,17 +14,19 @@ from app.errors import AppError
 from app.permissions import ip_in_allowlist, normalize_remote_ip
 
 
-def _api_get(path: str) -> dict[str, Any] | list[Any] | None:
+def _api_request(path: str, *, method: str = "GET") -> dict[str, Any] | list[Any] | None:
     settings = get_settings()
     base = (settings.mediamtx_api_base or "").rstrip("/")
     if not base:
         raise AppError(500, 50000, "未配置 MediaMTX API 地址")
 
     url = urljoin(base + "/", path.lstrip("/"))
-    req = urllib.request.Request(url, method="GET", headers={"Accept": "application/json"})
+    req = urllib.request.Request(url, method=method, headers={"Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=settings.mediamtx_api_timeout_sec) as resp:
             raw = resp.read().decode("utf-8")
+            if not raw.strip():
+                return {}
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -38,6 +40,10 @@ def _api_get(path: str) -> dict[str, Any] | list[Any] | None:
         return json.loads(raw)
     except json.JSONDecodeError as e:
         raise AppError(502, 50000, "MediaMTX 响应不是合法 JSON") from e
+
+
+def _api_get(path: str) -> dict[str, Any] | list[Any] | None:
+    return _api_request(path, method="GET")
 
 
 def _track_size(item: dict[str, Any]) -> tuple[int | None, int | None]:
@@ -98,6 +104,40 @@ def list_rtmp_connections() -> list[dict[str, Any]]:
     return out
 
 
+def kick_rtmp_connection(conn_id: str) -> None:
+    """Force-close one RTMP connection via MediaMTX control API."""
+    cid = (conn_id or "").strip()
+    if not cid:
+        raise AppError(400, 40000, "缺少连接 id")
+
+    # Prefer current OpenAPI path; fall back to older alias used by some builds.
+    for path in (f"v3/rtmp/conns/kick/{cid}", f"v3/rtmpconns/kick/{cid}"):
+        result = _api_request(path, method="POST")
+        if result is not None:
+            return
+    raise AppError(404, 40400, "RTMP 连接不存在或已断开")
+
+
+def kick_publish_by_path(path_name: str) -> dict[str, Any]:
+    """Kick the current RTMP publisher bound to a MediaMTX path."""
+    clean = (path_name or "").strip().strip("/")
+    if not clean:
+        raise AppError(400, 40000, "缺少路径名")
+
+    target = None
+    for item in list_rtmp_connections():
+        if (item.get("state") or "").lower() != "publish":
+            continue
+        if (item.get("path") or "") == clean:
+            target = item
+            break
+    if not target or not target.get("id"):
+        raise AppError(404, 40400, "该路径当前没有推流连接")
+
+    kick_rtmp_connection(str(target["id"]))
+    return {"id": target["id"], "path": clean, "remoteAddr": target.get("remoteAddr")}
+
+
 def _publisher_ips_by_path() -> dict[str, str]:
     """Map path name -> publisher remote IP (host only)."""
     out: dict[str, str] = {}
@@ -155,3 +195,65 @@ def list_media_paths(*, publish_ips: list[str] | None = None) -> list[dict[str, 
 
     out.sort(key=lambda x: (not x.get("ready"), not x.get("online"), x.get("name") or ""))
     return out
+
+
+def find_rtmp_conn(conn_id: str) -> dict[str, Any] | None:
+    cid = (conn_id or "").strip()
+    if not cid:
+        return None
+    for item in list_rtmp_connections():
+        if str(item.get("id") or "") == cid:
+            return item
+    return None
+
+
+def get_path_probe(path_name: str) -> dict[str, Any] | None:
+    """Return ready/width/height for one MediaMTX path, or None if missing."""
+    clean = (path_name or "").strip().strip("/")
+    if not clean:
+        return None
+    # Prefer direct get; fall back to list scan.
+    for path in (f"v3/paths/get/{clean}", f"v3/paths/get/{clean.replace('/', '%2F')}"):
+        payload = _api_get(path)
+        if isinstance(payload, dict) and (payload.get("name") or clean):
+            width, height = _track_size(payload)
+            return {
+                "name": (payload.get("name") or clean).strip().strip("/"),
+                "ready": bool(payload.get("ready")),
+                "online": bool(payload.get("online")),
+                "width": width,
+                "height": height,
+            }
+    try:
+        for item in list_media_paths():
+            if (item.get("name") or "") == clean:
+                return {
+                    "name": clean,
+                    "ready": bool(item.get("ready")),
+                    "online": bool(item.get("online")),
+                    "width": item.get("width"),
+                    "height": item.get("height"),
+                }
+    except AppError:
+        return None
+    return None
+
+
+def try_kick_conn(conn_id: str | None) -> bool:
+    if not (conn_id or "").strip():
+        return False
+    try:
+        kick_rtmp_connection(str(conn_id).strip())
+        return True
+    except AppError:
+        return False
+
+
+def try_kick_path(path_name: str | None) -> bool:
+    if not (path_name or "").strip():
+        return False
+    try:
+        kick_publish_by_path(str(path_name).strip())
+        return True
+    except AppError:
+        return False

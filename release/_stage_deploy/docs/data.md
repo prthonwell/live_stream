@@ -18,10 +18,12 @@
 
 | 逻辑表 | 文件 | 说明 |
 |--------|------|------|
-| users | `users.json` | 用户账号（含角色、允许 IP） |
-| streams | `streams.json` | 视频流 |
+| users | `users.json` | 用户账号（含角色、允许 IP、推流权限等） |
+| live_rooms | `live_rooms.json` | **直播房间**（业务房间；不是 MediaMTX 实时路径表） |
 
 密钥类配置不进上述业务 JSON，由后端环境变量持有 → **backend.md §1**、**§3.7**。
+
+> 历史文件名 `streams.json` 已废弃；启动时若仍存在会迁移为 `live_rooms.json`。
 
 ---
 
@@ -29,7 +31,7 @@
 
 **文件**：`users.json`
 
-无独立角色表 / `admin_ips`；`role` 为用户字段枚举，允许登录的 IP 用 `allowedIps` 挂在用户上。
+无独立角色表；`role` 为用户字段枚举。推流相关字段见 **upgrade1.0.md**（`canPublish` / `publishIps` / `publishKey` / `avatar` 等以代码为准）。
 
 ```json
 {
@@ -40,31 +42,17 @@
       "username": "admin",
       "passwordHash": "$2b$12$..............................................",
       "role": "admin",
-      "allowedIps": [
-        "203.0.113.10",
-        "198.51.100.0/24"
-      ],
+      "allowedIps": [],
       "displayName": "管理员",
       "enabled": true,
       "createdAt": "2026-11-27T12:00:00+08:00",
       "updatedAt": "2026-11-27T12:00:00+08:00"
-    },
-    {
-      "id": "usr_01JBYYYYYYYYYYYYYYYYYYYY",
-      "username": "alice",
-      "passwordHash": "$2b$12$..............................................",
-      "role": "user",
-      "allowedIps": [],
-      "displayName": "Alice",
-      "enabled": true,
-      "createdAt": "2026-11-27T13:00:00+08:00",
-      "updatedAt": "2026-11-27T13:00:00+08:00"
     }
   ]
 }
 ```
 
-### 字段
+### 字段（核心）
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
@@ -72,31 +60,25 @@
 | `username` | string | 是 | 登录名，全局唯一 |
 | `passwordHash` | string | 是 | 登录密码哈希 |
 | `role` | string | 是 | `admin` \| `user` |
-| `allowedIps` | string[] | 是 | 该用户允许的 IP 或 CIDR；普通用户一般为 `[]` |
+| `allowedIps` | string[] | 是 | 预留；可为 `[]` |
 | `displayName` | string | 否 | 展示名 |
 | `enabled` | bool | 是 | 是否启用 |
 | `createdAt` | string | 是 | 创建时间 |
 | `updatedAt` | string | 是 | 最后修改时间 |
 
-### 数据约束
-
-- `username` 唯一。
-- `role` 仅允许 `admin` \| `user`。
-- `passwordHash` 必须有值。
-- `allowedIps` 必须存在（可为 `[]`）；元素为 IPv4/IPv6 或 CIDR 字符串。
-
-业务规则（谁可创建、JWT、IP 登录如何启用、搜索）→ **backend.md** / **structure.md**。
-
 ---
 
-## 3. streams（视频流）
+## 3. live_rooms（直播房间）
 
-**文件**：`streams.json`
+**文件**：`live_rooms.json`
+
+业务上的「房间」配置表：名称、房主、播放密码、推流绑定（`ingestUrl` / `streamKey` / `playPathPrefix`）。  
+真正在推的路径 / RTMP 连接由 **MediaMTX** 运行时提供，不在本表。
 
 ```json
 {
   "version": 1,
-  "streams": [
+  "live_rooms": [
     {
       "id": "str_01JBZZZZZZZZZZZZZZZZZZZZ",
       "name": "周五电影",
@@ -104,7 +86,7 @@
       "creatorName": "管理员",
       "playPasswordHash": "$2b$12$..............................................",
       "ingestUrl": "rtmp://your-domain.com/live",
-      "streamKey": "movie_room_1",
+      "streamKey": "movie",
       "playPathPrefix": "/live/movie",
       "enabled": true,
       "createdAt": "2026-11-27T14:00:00+08:00",
@@ -118,14 +100,14 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `id` | string | 是 | 主键 |
-| `name` | string | 是 | 视频流名称 |
-| `creatorUserId` | string | 是 | 创建者，对应 `users.id` |
-| `creatorName` | string | 是 | 创建者展示名冗余，避免列表联查 |
-| `playPasswordHash` | string | 是 | 流播放密码哈希；记录上必须始终有值 |
+| `id` | string | 是 | 房间主键 |
+| `name` | string | 是 | 房间名称 |
+| `creatorUserId` | string | 是 | 房主，对应 `users.id` |
+| `creatorName` | string | 是 | 房主展示名冗余 |
+| `playPasswordHash` | string | 是 | 进房播放密码哈希 |
 | `ingestUrl` | string \| null | 否 | 推流服务器地址 |
-| `streamKey` | string \| null | 否 | 推流串流密钥 / 流名 |
-| `playPathPrefix` | string \| null | 否 | HLS 目录前缀，如 `/live/movie`；入口文件为 `{prefix}/index.m3u8` |
+| `streamKey` | string \| null | 否 | 推流路径名（OBS 串流名，非 publishKey） |
+| `playPathPrefix` | string \| null | 否 | HLS 目录前缀，如 `/live/movie`；入口 `{prefix}/index.m3u8` |
 | `enabled` | bool | 是 | 是否启用 |
 | `createdAt` | string | 是 | 创建时间 |
 | `updatedAt` | string | 是 | 最后修改时间 |
@@ -133,16 +115,16 @@
 ### 数据约束
 
 - `playPasswordHash` 不允许空或缺失。
-- `creatorUserId` 应指向已存在用户（软约束，由后端写入时保证）。
+- `creatorUserId` 应指向已存在用户；可推流用户通常每人最多一个房间（业务约束）。
 
-创建时默认填什么、接口返回哪些字段 → **backend.md**（创建默认值、字段可见性）。
+HTTP 接口路径目前仍为 `/api/streams/*`（历史命名）；存储层已统一为 `live_rooms`。
 
 ---
 
 ## 4. 关系示意
 
 ```
-users 1 ──< streams.creatorUserId
+users 1 ──< live_rooms.creatorUserId
 ```
 
-无多对多、无角色表、无评论/弹幕表。
+无多对多、无角色表。在线观看 / 聊天为内存结构，不落本表。

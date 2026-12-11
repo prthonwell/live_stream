@@ -1,4 +1,5 @@
 <script setup>
+// 进房播放、聊天与在线观众。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppTopBar from '../components/AppTopBar.vue'
@@ -295,7 +296,7 @@ onBeforeUnmount(clearTimers)
               </button>
             </div>
           </div>
-          <p v-else class="muted">未配置播放路径或暂不可播（请管理员设置 playPathPrefix，并确保流媒体已出 HLS）</p>
+          <p v-else class="muted">未绑定推流或暂不可播（请在房间配置里绑定「我的推流」，并确保 MediaMTX 已出 HLS）</p>
 
           <section class="chat-panel" aria-label="房间聊天">
             <h3 class="chat-title">聊天</h3>

@@ -1,7 +1,12 @@
 <script setup>
+// 站内使用文档（Markdown）浏览。
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppTopBar from '../components/AppTopBar.vue'
 import { renderMarkdown } from '../utils/markdown'
+
+const route = useRoute()
+const router = useRouter()
 
 const modules = import.meta.glob('../docs/*.md', {
   eager: true,
@@ -28,7 +33,24 @@ const files = computed(() =>
     .sort((a, b) => a.name.localeCompare(b.name)),
 )
 
-const activeName = ref(files.value[0]?.name || '')
+function resolveDocName(raw) {
+  const value = String(raw || '').trim()
+  if (!value) return ''
+  const withExt = value.endsWith('.md') ? value : `${value}.md`
+  return files.value.some((f) => f.name === withExt) ? withExt : ''
+}
+
+const activeName = ref(
+  resolveDocName(route.query.doc) || files.value[0]?.name || '',
+)
+
+watch(
+  () => route.query.doc,
+  (doc) => {
+    const name = resolveDocName(doc)
+    if (name) activeName.value = name
+  },
+)
 
 watch(
   files,
@@ -39,6 +61,11 @@ watch(
   },
   { immediate: true },
 )
+
+function selectDoc(name) {
+  activeName.value = name
+  router.replace({ query: { ...route.query, doc: name.replace(/\.md$/i, '') } })
+}
 
 const activeHtml = computed(() => {
   const file = files.value.find((f) => f.name === activeName.value)
@@ -60,7 +87,7 @@ const activeHtml = computed(() => {
             type="button"
             class="docs-nav-item"
             :class="{ active: f.name === activeName }"
-            @click="activeName = f.name"
+            @click="selectDoc(f.name)"
           >
             {{ f.title }}
           </button>

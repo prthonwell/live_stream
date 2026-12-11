@@ -1,3 +1,5 @@
+"""FastAPI 依赖：解析当前用户、管理员与可推流校验。"""
+
 from typing import Any
 
 import jwt

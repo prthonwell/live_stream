@@ -1,3 +1,4 @@
+// 房间/播放/MediaMTX 相关 API 客户端。
 import http from '../utils/http'
 
 export function listStreams(q = '') {
@@ -10,6 +11,14 @@ export function listMediaPaths() {
 
 export function listRtmpConns() {
   return http.get('/streams/rtmp-conns')
+}
+
+export function kickRtmpConn(id) {
+  return http.post(`/streams/rtmp-conns/${encodeURIComponent(id)}/kick`)
+}
+
+export function kickMediaPath(name) {
+  return http.post('/streams/media-paths/kick', null, { params: { name } })
 }
 
 export function createStream(payload = {}) {

@@ -1,3 +1,4 @@
+// Axios 封装：Bearer、统一错误与 401 跳转。
 import axios from 'axios'
 import { useUserStore } from '../stores/user'
 import router from '../router'

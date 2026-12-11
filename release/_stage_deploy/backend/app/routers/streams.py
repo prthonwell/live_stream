@@ -13,7 +13,7 @@ from app.avatars import avatar_url
 from app.room_chat import MAX_TEXT_LEN, room_chat
 from app.room_viewers import room_viewers
 from app.schemas import ChatSendRequest, PlayRefreshRequest, PlayRequest, StreamCreate, StreamUpdate
-from app.store import streams as streams_store
+from app.store import live_rooms as streams_store
 from app.store import users as users_store
 from app.util_id import new_id
 from app.util_time import from_unix, now_iso

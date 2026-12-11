@@ -1,3 +1,5 @@
+"""登录与播放密码的 bcrypt 哈希与校验。"""
+
 import bcrypt
 
 ROUNDS = 12

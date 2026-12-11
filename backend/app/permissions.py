@@ -11,30 +11,6 @@ def user_can_publish(user: dict[str, Any]) -> bool:
     return bool(user.get("canPublish"))
 
 
-def publish_ips_of(user: dict[str, Any]) -> list[str]:
-    """Return at most one publish IP (stored as a 0–1 length list)."""
-    raw = user.get("publishIps") or []
-    for item in raw:
-        s = str(item).strip()
-        if s:
-            return [s]
-    return []
-
-
-def normalize_publish_ips(ips: list[str] | None) -> list[str]:
-    """Accept a single IP only; empty clears. Raises ValueError if more than one."""
-    if not ips:
-        return []
-    cleaned: list[str] = []
-    for item in ips:
-        s = str(item).strip()
-        if s and s not in cleaned:
-            cleaned.append(s)
-    if len(cleaned) > 1:
-        raise ValueError("推流 IP 只能填写一个")
-    return cleaned
-
-
 def normalize_remote_ip(remote_addr: str | None) -> str | None:
     if not remote_addr:
         return None

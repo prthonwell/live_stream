@@ -6,8 +6,11 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 
 from app.crypto.play_url import play_path_prefix_from_request_path, verify_play_signature
-from app.permissions import ip_in_allowlist, publish_ips_of, user_can_publish
+from app.permissions import ip_in_allowlist, user_can_publish
+from app.publish_probe import enqueue
+from app.store import publish_streams as pub_store
 from app.store import users as users_store
+from app.util_time import now_iso
 
 router = APIRouter(tags=["internal"])
 
@@ -45,12 +48,30 @@ def _extract_publish_key(body: dict) -> str:
     return ""
 
 
+def _path_tail(path: str | None) -> str:
+    clean = (path or "").strip().strip("/")
+    if not clean:
+        return ""
+    return clean.split("/")[-1]
+
+
+def _normalize_mtx_path(path: str | None) -> str:
+    return (path or "").strip().strip("/")
+
+
+def _note_info(pub_id: str, message: str) -> None:
+    def _patch(it: dict) -> None:
+        it["info"] = message
+        it["updatedAt"] = now_iso()
+
+    pub_store.update_by_id(pub_id, _patch)
+
+
 @router.post("/api/internal/mediamtx-auth")
 async def mediamtx_auth(request: Request):
     """
-    MediaMTX external HTTP auth.
-    Allow publish only when publishKey matches a canPublish user and IP ∈ publishIps.
-    read/playback should be excluded in mediamtx.yml (Nginx already gates HLS).
+    MediaMTX external HTTP auth for publish via publish_streams.
+    On success: status=testing, store mtxPath/mtxConnId, enqueue probe, return 200 quickly.
     """
     try:
         body = await request.json()
@@ -62,19 +83,56 @@ async def mediamtx_auth(request: Request):
 
     action = (body.get("action") or "").strip().lower()
     if action != "publish":
-        # Defensive: only publish is intended to hit this endpoint.
         return Response(status_code=403)
 
     publish_key = _extract_publish_key(body)
     if not publish_key:
         return Response(status_code=403)
 
-    user = users_store.find_by_publish_key(publish_key)
-    if not user or not user.get("enabled", False) or not user_can_publish(user):
+    client_ip = body.get("ip")
+    raw_path = _normalize_mtx_path(body.get("path"))
+    path_tail = _path_tail(raw_path)
+    conn_id = body.get("id")
+    if conn_id is not None:
+        conn_id = str(conn_id).strip() or None
+
+    pub = pub_store.find_by_publish_key(publish_key)
+    if not pub:
         return Response(status_code=403)
 
-    ips = publish_ips_of(user)
-    if not ips or not ip_in_allowlist(body.get("ip"), ips):
+    status = pub.get("status") or "init"
+    if status == "disabled":
         return Response(status_code=403)
 
+    owner = users_store.find_by_id(pub.get("ownerUserId") or "")
+    if not owner or not owner.get("enabled", False) or not user_can_publish(owner):
+        return Response(status_code=403)
+
+    expected_ip = (pub.get("publishIp") or "").strip()
+    if not expected_ip or not ip_in_allowlist(client_ip, [expected_ip]):
+        _note_info(pub["id"], f"系统 鉴权失败 IP不符 客户端={client_ip} 允许={expected_ip}")
+        return Response(status_code=403)
+
+    expected_key = (pub.get("streamKey") or "").strip()
+    expected_path = (pub.get("mtxPath") or expected_key or "").strip().strip("/")
+    if expected_key and path_tail and path_tail != expected_key:
+        _note_info(pub["id"], f"系统 鉴权失败 path不符 实际={raw_path} 要求streamKey={expected_key}")
+        return Response(status_code=403)
+    if expected_path and raw_path and raw_path != expected_path and path_tail != expected_path:
+        # Allow path == streamKey when mtxPath equals streamKey
+        if raw_path != expected_key:
+            _note_info(pub["id"], f"系统 鉴权失败 path不符 实际={raw_path} 要求={expected_path}")
+            return Response(status_code=403)
+
+    mtx_path = raw_path or expected_path or expected_key
+
+    def _to_testing(it: dict) -> None:
+        it["status"] = "testing"
+        it["mtxPath"] = mtx_path
+        it["mtxConnId"] = conn_id
+        it["info"] = "系统 鉴权通过，抽检中"
+        it["updatedAt"] = now_iso()
+
+    pub_store.update_by_id(pub["id"], _to_testing)
+    enqueue(pub["id"], retry_count=0, delay_sec=5.0, mtx_conn_id=conn_id)
     return Response(status_code=200)

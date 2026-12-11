@@ -1,3 +1,4 @@
+// 认证相关 API 客户端。
 import http from '../utils/http'
 
 export function login(username, password) {
@@ -11,10 +12,6 @@ export function me() {
 /** @param {FormData} formData */
 export function updateMe(formData) {
   return http.put('/auth/me', formData)
-}
-
-export function regeneratePublishKey() {
-  return http.post('/auth/me/publish-key')
 }
 
 export function logout() {

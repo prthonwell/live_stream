@@ -1,3 +1,5 @@
+"""JWT：登录 access token 与 play session token。"""
+
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4

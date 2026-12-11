@@ -1,19 +1,27 @@
+"""直播房间 API（/api/streams）与播放/聊天/心跳。"""
+
 import jwt
 from fastapi import APIRouter, Depends, Query
 
 from app.config import get_settings
 from app.crypto.passwords import hash_password, verify_password
-from app.crypto.play_url import normalize_play_path_prefix, sign_play_url
+from app.crypto.play_url import sign_play_url
 from app.crypto.tokens import create_play_session_token, decode_token
 from app.deps import get_current_user, require_admin, require_publisher
 from app.errors import AppError, ok
-from app.mediamtx import list_media_paths, list_rtmp_connections
-from app.permissions import can_manage_stream, publish_ips_of
+from app.mediamtx import (
+    kick_publish_by_path,
+    kick_rtmp_connection,
+    list_media_paths,
+    list_rtmp_connections,
+)
+from app.permissions import can_manage_stream
 from app.avatars import avatar_url
 from app.room_chat import MAX_TEXT_LEN, room_chat
 from app.room_viewers import room_viewers
 from app.schemas import ChatSendRequest, PlayRefreshRequest, PlayRequest, StreamCreate, StreamUpdate
-from app.store import streams as streams_store
+from app.store import live_rooms as streams_store
+from app.store import publish_streams as pub_store
 from app.store import users as users_store
 from app.util_id import new_id
 from app.util_time import from_unix, now_iso
@@ -38,6 +46,13 @@ def _creator_public(stream: dict) -> dict:
     }
 
 
+def _bound_publish(stream: dict) -> dict | None:
+    pub_id = (stream.get("publishStreamId") or "").strip()
+    if not pub_id:
+        return None
+    return pub_store.find_by_id(pub_id)
+
+
 def _list_item(stream: dict, *, privileged: bool) -> dict:
     item = {
         "id": stream["id"],
@@ -49,11 +64,16 @@ def _list_item(stream: dict, *, privileged: bool) -> dict:
         "updatedAt": stream["updatedAt"],
     }
     if privileged:
+        pub = _bound_publish(stream)
         item.update(
             {
-                "ingestUrl": stream.get("ingestUrl"),
-                "streamKey": stream.get("streamKey"),
-                "playPathPrefix": stream.get("playPathPrefix"),
+                "publishStreamId": stream.get("publishStreamId"),
+                "publishStreamName": (pub or {}).get("name") or None,
+                "publishStreamStatus": (pub or {}).get("status"),
+                "ingestUrl": (pub or {}).get("ingestUrl"),
+                "streamKey": (pub or {}).get("streamKey"),
+                "mtxPath": (pub or {}).get("mtxPath") or (pub or {}).get("streamKey"),
+                "playPathPrefix": pub_store.play_path_prefix(pub),
             }
         )
     return item
@@ -68,11 +88,29 @@ def _require_manage(stream: dict, user: dict) -> None:
         raise AppError(403, 40300, "无权限")
 
 
+def _resolve_publish_stream_id(pub_id: str | None, user: dict) -> str | None:
+    if pub_id is None:
+        return None
+    clean = pub_id.strip()
+    if not clean:
+        return None
+    pub = pub_store.find_by_id(clean)
+    if not pub:
+        raise AppError(404, 40400, "推流不存在")
+    if (pub.get("status") or "") == "disabled":
+        raise AppError(400, 40000, "推流已停用")
+    if (pub.get("status") or "") != "activated":
+        raise AppError(400, 40000, "只能绑定已激活（activated）的推流")
+    if user.get("role") != "admin" and pub.get("ownerUserId") != user.get("id"):
+        raise AppError(403, 40300, "只能绑定自己的推流")
+    return clean
+
+
 def _build_play_info(stream: dict, user: dict) -> dict:
     session = create_play_session_token(user_id=user["id"], stream_id=stream["id"])
     presence = room_viewers.touch(stream["id"], user)
     creator = _creator_public(stream)
-    prefix = stream.get("playPathPrefix")
+    prefix = pub_store.play_path_prefix(_bound_publish(stream))
     if not prefix:
         return {
             "streamId": stream["id"],
@@ -144,9 +182,7 @@ def create_stream(body: StreamCreate, user: dict = Depends(require_publisher)):
         "creatorUserId": user["id"],
         "creatorName": user.get("displayName") or user["username"],
         "playPasswordHash": hash_password(settings.default_stream_play_password),
-        "ingestUrl": None,
-        "streamKey": None,
-        "playPathPrefix": None,
+        "publishStreamId": None,
         "enabled": True,
         "createdAt": now,
         "updatedAt": now,
@@ -158,10 +194,10 @@ def create_stream(body: StreamCreate, user: dict = Depends(require_publisher)):
 
 @router.get("/media-paths")
 def media_paths(user: dict = Depends(require_publisher)):
-    """List MediaMTX paths. Non-admin publishers only see paths from their publishIps."""
+    """List MediaMTX paths. Non-admin publishers filtered by their publish_streams IPs."""
     if user.get("role") == "admin":
         return ok(list_media_paths())
-    ips = publish_ips_of(user)
+    ips = pub_store.publish_ips_of_owner(user["id"])
     if not ips:
         return ok([])
     return ok(list_media_paths(publish_ips=ips))
@@ -172,6 +208,21 @@ def rtmp_conns(admin: dict = Depends(require_admin)):
     """Admin: all MediaMTX RTMP connections (including idle / failed publish attempts)."""
     _ = admin
     return ok(list_rtmp_connections())
+
+
+@router.post("/rtmp-conns/{conn_id}/kick")
+def kick_rtmp_conn(conn_id: str, admin: dict = Depends(require_admin)):
+    """Admin: actively disconnect one RTMP connection on MediaMTX."""
+    _ = admin
+    kick_rtmp_connection(conn_id)
+    return ok({"id": conn_id})
+
+
+@router.post("/media-paths/kick")
+def kick_media_path(name: str = Query(...), admin: dict = Depends(require_admin)):
+    """Admin: disconnect the publisher currently bound to a MediaMTX path."""
+    _ = admin
+    return ok(kick_publish_by_path(name))
 
 
 @router.get("/{stream_id}")
@@ -190,14 +241,11 @@ def update_stream(stream_id: str, body: StreamUpdate, user: dict = Depends(get_c
     if not stream:
         raise AppError(404, 40400, "资源不存在")
     _require_manage(stream, user)
-    if body.name is not None:
+    patch = body.model_dump(exclude_unset=True)
+    if "name" in patch and body.name is not None:
         stream["name"] = body.name
-    if body.ingestUrl is not None:
-        stream["ingestUrl"] = body.ingestUrl
-    if body.streamKey is not None:
-        stream["streamKey"] = body.streamKey
-    if body.playPathPrefix is not None:
-        stream["playPathPrefix"] = normalize_play_path_prefix(body.playPathPrefix) or None
+    if "publishStreamId" in patch:
+        stream["publishStreamId"] = _resolve_publish_stream_id(body.publishStreamId, user)
     if body.playPassword is not None:
         if body.playPassword == "":
             raise AppError(400, 40001, "不能清空流播放密码")

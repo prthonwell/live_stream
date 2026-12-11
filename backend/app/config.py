@@ -1,3 +1,5 @@
+"""应用配置：环境变量与默认值（JWT、DATA_DIR、MediaMTX 等）。"""
+
 from functools import lru_cache
 from pathlib import Path
 
@@ -21,7 +23,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     mediamtx_api_base: str = "http://127.0.0.1:9997"
     mediamtx_api_timeout_sec: float = 3.0
-    default_ingest_url: str = "rtmp://127.0.0.1/live"
+    default_ingest_url: str = "rtmp://127.0.0.1:1935/live"
 
 
 @lru_cache

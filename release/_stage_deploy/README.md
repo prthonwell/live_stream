@@ -43,7 +43,7 @@ Nginx 示例：`deploy/nginx.conf.example`。签名校验可对接 `GET /api/int
 ```
 backend/     FastAPI
 frontend/    Vue 3 + Vite
-data/        JSON 数据（勿提交生产密钥文件）
+data/        JSON 数据（users.json / live_rooms.json；勿提交生产密钥）
 deploy/      Nginx 示例
 docs/        设计文档
 ```

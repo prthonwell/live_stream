@@ -1,4 +1,5 @@
 <script setup>
+// 全屏滚动背景装饰组件。
 defineProps({
   /** full loop duration in seconds; larger = slower */
   duration: { type: Number, default: 80 },
